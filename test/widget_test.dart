@@ -625,4 +625,47 @@ void main() {
     expect(saved.single.history.last,
         'restore_evidence: restored $removedRef into item detail');
   });
+
+  testWidgets(
+      '1.0.0 release readiness readback summarizes MVP flows and keeps main chain accessible',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: MemoryHandoffRepository(),
+          initialPageId: settingsPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('release_readiness_card')), findsOneWidget);
+    expect(find.text('1.0.0 MVP Acceptance'), findsOneWidget);
+    expect(find.text('1.0.0+10'), findsOneWidget);
+    expect(find.text('PASS · 0 P0 blockers'), findsOneWidget);
+    expect(
+      find.text(
+          'capture item → review evidence → resolve revision → media remove/restore → export summary'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+          'scan_tool, tool_detail_form, handoff_board, handoff_detail, history_log, borrower_lookup, settings'),
+      findsOneWidget,
+    );
+    expect(
+        find.byKey(const Key('release_readiness_explanation')), findsOneWidget);
+
+    await tester.tap(find.text('Scan Tool'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('capture_tag_button')), findsOneWidget);
+
+    await tester.tap(find.text('Tool Detail Form'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('save_handoff_button')), findsOneWidget);
+
+    await tester.tap(find.text('Handoff Board'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('board_search_field')), findsOneWidget);
+  });
 }
