@@ -190,7 +190,7 @@ void main() {
         PurchaseDetails(
           purchaseID: 'restored-473900-tx',
           productID: '473900',
-          verificationData: const PurchaseVerificationData(
+          verificationData: PurchaseVerificationData(
             localVerificationData: 'local-restored',
             serverVerificationData: 'server-restored',
             source: 'fake_storekit',
