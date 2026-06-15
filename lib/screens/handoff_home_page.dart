@@ -109,6 +109,51 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     }).toList();
   }
 
+  List<HandoffRecord> get _historyLogRecords {
+    final query = _historySearchController.text.trim().toLowerCase();
+    final records = _handoffs.where((record) {
+      if (!record.isReturned) {
+        return false;
+      }
+      return query.isEmpty ||
+          record.toolName.toLowerCase().contains(query) ||
+          record.borrowerName.toLowerCase().contains(query) ||
+          record.barcode.toLowerCase().contains(query) ||
+          record.status.label.toLowerCase().contains(query);
+    }).toList();
+    records.sort((a, b) {
+      final left = a.actualReturnAt ?? a.checkoutAt;
+      final right = b.actualReturnAt ?? b.checkoutAt;
+      return right.compareTo(left);
+    });
+    return records;
+  }
+
+  Map<String, List<HandoffRecord>> _groupHistoryByReturnDay(
+      List<HandoffRecord> records) {
+    final groups = <String, List<HandoffRecord>>{};
+    for (final record in records) {
+      final day = formatDay(record.actualReturnAt ?? record.checkoutAt);
+      groups.putIfAbsent(day, () => <HandoffRecord>[]).add(record);
+    }
+    return groups;
+  }
+
+  Future<void> _refreshHistoryLog() async {
+    final handoffs = await widget.repository.loadHandoffs();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _handoffs = handoffs;
+      if (_selectedRecordId.isEmpty && handoffs.isNotEmpty) {
+        _selectedRecordId = handoffs.first.id;
+      }
+      _statusMessage =
+          'History refreshed · ${_historyLogRecords.length} completed row(s)';
+    });
+  }
+
   Future<void> _captureTag() async {
     setState(() {
       _barcodeController.text =
@@ -569,20 +614,17 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   }
 
   Widget _buildHistoryLog() {
-    final query = _historySearchController.text.trim().toLowerCase();
-    final records = _handoffs.where((record) {
-      return query.isEmpty ||
-          record.toolName.toLowerCase().contains(query) ||
-          record.borrowerName.toLowerCase().contains(query);
-    }).toList();
+    final records = _historyLogRecords;
+    final groups = _groupHistoryByReturnDay(records);
     return ScreenScroll(
       children: [
         const SectionTitle(
           title: 'History Log',
           subtitle:
-              'Chronological day-grouped rows with search, thumbnails, and return status icons.',
+              'Chronological completed handoff history grouped by return day, with search, thumbnails, and return status icons.',
         ),
         TextField(
+          key: const Key('history_search_field'),
           controller: _historySearchController,
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
@@ -591,34 +633,76 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             border: OutlineInputBorder(),
           ),
         ),
-        const LinearProgressIndicator(value: 1, minHeight: 4),
-        Text('Pull-to-refresh indicator · ${records.length} row(s)',
+        Row(
+          children: [
+            const Expanded(
+              child: LinearProgressIndicator(value: 1, minHeight: 4),
+            ),
+            const SizedBox(width: 12),
+            TextButton.icon(
+              key: const Key('history_refresh_button'),
+              onPressed: _refreshHistoryLog,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh history'),
+            ),
+          ],
+        ),
+        Text('Pull/refresh affordance · ${records.length} completed row(s)',
             style: Theme.of(context).textTheme.labelMedium),
         if (records.isEmpty)
           const PlainCard(child: Text('No completed handoff rows yet.'))
         else
-          ...records.map(
-            (record) => PlainCard(
-              child: ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: record.status.color.withOpacity(0.16),
-                  child: Icon(
-                      record.isReturned ? Icons.check_circle : Icons.build,
-                      color: record.status.color),
+          for (final entry in groups.entries) ...[
+            Text(
+              entry.key,
+              key: Key('history_day_${entry.key}'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF405B8A),
+                  ),
+            ),
+            ...entry.value.map(
+              (record) => PlainCard(
+                child: ListTile(
+                  key: Key('history_row_${record.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const CircleAvatar(
+                        backgroundColor: Color(0xFFE8EDF5),
+                        child: Icon(Icons.photo, color: Color(0xFF405B8A)),
+                      ),
+                      Positioned(
+                        right: -4,
+                        bottom: -4,
+                        child: CircleAvatar(
+                          radius: 11,
+                          backgroundColor: record.status.color,
+                          child: Icon(
+                            record.isReturned
+                                ? Icons.check_circle
+                                : Icons.pending_actions,
+                            color: Colors.white,
+                            size: 14,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  title: Text(record.toolName),
+                  subtitle: Text(
+                    '${record.borrowerName} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.attachmentCount} media marker',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => setState(() {
+                    _selectedRecordId = record.id;
+                    _pageIndex = 3;
+                  }),
                 ),
-                title: Text(
-                    '${formatDay(record.checkoutAt)} · ${record.toolName}'),
-                subtitle: Text(
-                    '${record.borrowerName} · ${record.status.label} · ${record.attachmentCount} media'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => setState(() {
-                  _selectedRecordId = record.id;
-                  _pageIndex = 3;
-                }),
               ),
             ),
-          ),
+          ],
       ],
     );
   }

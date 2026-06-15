@@ -105,4 +105,81 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Exported 1 ready handoff'), findsWidgets);
   });
+
+  testWidgets(
+      'history log shows only completed handoffs grouped by return day with search and refresh',
+      (tester) async {
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'active-handoff',
+          barcode: 'TAG-ACTIVE',
+          toolName: 'Active torque wrench',
+          borrowerName: 'Casey Active',
+          condition: 'good',
+          checkoutAt: DateTime(2026, 6, 14, 9),
+          expectedReturnAt: DateTime(2026, 6, 15, 9),
+          attachmentCount: 1,
+          status: HandoffStatus.captured,
+          history: const ['captured: not complete yet'],
+        ),
+        HandoffRecord(
+          id: 'old-return',
+          barcode: 'TAG-OLD',
+          toolName: 'Loaner ladder',
+          borrowerName: 'Riley Day',
+          condition: 'fair',
+          checkoutAt: DateTime(2026, 6, 13, 7),
+          expectedReturnAt: DateTime(2026, 6, 13, 17),
+          actualReturnAt: DateTime(2026, 6, 13, 16, 30),
+          attachmentCount: 2,
+          status: HandoffStatus.reviewed,
+          history: const ['reviewed: borrower returned the tool'],
+        ),
+        HandoffRecord(
+          id: 'new-return',
+          barcode: 'TAG-NEW',
+          toolName: 'Inspection camera',
+          borrowerName: 'Avery Stone',
+          condition: 'good',
+          checkoutAt: DateTime(2026, 6, 14, 8),
+          expectedReturnAt: DateTime(2026, 6, 14, 18),
+          actualReturnAt: DateTime(2026, 6, 14, 19, 5),
+          attachmentCount: 3,
+          status: HandoffStatus.exported,
+          history: const ['exported: completed handoff'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: historyLogPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('history_day_2026-06-14')), findsOneWidget);
+    expect(find.byKey(const Key('history_day_2026-06-13')), findsOneWidget);
+    expect(find.text('Inspection camera'), findsOneWidget);
+    expect(find.text('Loaner ladder'), findsOneWidget);
+    expect(find.text('Active torque wrench'), findsNothing);
+    expect(
+      find.textContaining(
+          'Avery Stone · returned 06/14 19:05 · 3 media marker'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.photo), findsWidgets);
+    expect(find.byIcon(Icons.check_circle), findsWidgets);
+    expect(find.byKey(const Key('history_refresh_button')), findsOneWidget);
+
+    await tester.enterText(
+        find.byKey(const Key('history_search_field')), 'Riley');
+    await tester.pumpAndSettle();
+    expect(find.text('Loaner ladder'), findsOneWidget);
+    expect(find.text('Inspection camera'), findsNothing);
+  });
 }
