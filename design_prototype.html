@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tool Room Handoff Log</title>
+<style>
+  :root {
+    --primary: #405B8A;
+    --primaryDark: #2F4466;
+    --accent: #BF7D47;
+    --accentLight: #D9A87E;
+    --bg: #F5F6F9;
+    --surface: #FFFFFF;
+    --text: #1A1A2E;
+    --textSecondary: #6B7280;
+    --textMuted: #9CA3AF;
+    --success: #10B981;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    --border: #E5E7EB;
+    --shadow: 0 2px 8px rgba(0,0,0,0.08);
+    --shadowLg: 0 4px 16px rgba(0,0,0,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: #1a1a2e;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 20px;
+    color: var(--text);
+  }
+
+  .phone-frame {
+    width: 375px;
+    height: 812px;
+    background: var(--bg);
+    border-radius: 40px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    border: 8px solid #2a2a3e;
+  }
+
+  .phone-frame::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 50%; transform: translateX(-50%);
+    width: 150px; height: 30px;
+    background: #2a2a3e;
+    border-radius: 0 0 20px 20px;
+    z-index: 1000;
+  }
+
+  .screen {
+    width: 100%; height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: absolute;
+    top: 0; left: 0;
+    background: var(--bg);
+    transition: transform 0.3s ease;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 90px;
+  }
+
+  .screen::-webkit-scrollbar { display: none; }
+
+  .screen.hidden { display: none; }
+  .screen.push-in { transform: translateX(100%); }
+  .screen.push-active { transform: translateX(0); }
+  .screen.push-out { transform: translateX(-30%); }
+
+  .screen.modal-up { transform: translateY(100%); }
+  .screen.modal-active { transform: translateY(0); }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    padding: 50px 16px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  .header-title {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .header-subtitle {
+    font-size: 13px;
+    color: var(--textSecondary);
+    margin-top: 2px;
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .back-btn {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--primary);
+    font-size: 18px;
+  }
+  .header-action {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--primary);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: white;
+    font-size: 16px;
+  }
+
+  /* Search Bar */
+  .search-bar {
+    background: var(--surface);
+    padding: 0 16px 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .search-input-wrap {
+    flex: 1;
+    background: var(--bg);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    height: 40px;
+  }
+  .search-input-wrap svg {
+    width: 18px; height: 18px;
+    color: var(--textMuted);
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+  .search-input {
+    border: none;
+    background: transparent;
+    font-size: 15px;
+    outline: none;
+    width: 100%;
+    color: var(--text);
+  }
+  .search-input::placeholder { color: var(--textMuted); }
+
+  /* Filter Chips */
+  .filter-chips {
+    display: flex;
+    gap: 8px;
+    padding: 0 16px 12px;
+    background: var(--surface);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .filter-chips::-webkit-scrollbar { display: none; }
+  .chip {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    color: var(--textSecondary);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .chip.active {
+    background: var(--primary);
+    color: white;
+    border-color: var(--primary);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border-radius: 16px;
+    margin: 0 16px 12px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .card:active { transform: scale(0.98); }
+  .card-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .card-img {
+    width: 64px; height: 64px;
+    border-radius: 12px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-img svg {
+    width: 32px; height: 32px;
+    color: var(--primary);
+  }
+  .card-body { flex: 1; min-width: 0; }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .card-meta {
+    font-size: 12px;
+    color: var(--textSecondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+  .card-meta svg {
+    width: 12px; height: 12px;
+    color: var(--textMuted);
+  }
+  .card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .badge {
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .badge-success { background: #D1FAE5; color: #065F46; }
+  .badge-warning { background: #FEF3C7; color: #92400E; }
+  .badge-danger { background: #FEE2E2; color: #991B1B; }
+  .badge-primary { background: #DBEAFE; color: #1E40AF; }
+  .chip-borrower {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--textSecondary);
+    background: var(--bg);
+    padding: 3px 8px;
+    border-radius: 10px;
+  }
+  .chip-borrower svg {
+    width: 12px; height: 12px;
+    color: var(--primary);
+  }
+
+  /* Status Dot */
+  .status-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .status-good { background: var(--success); }
+  .status-fair { background: var(--warning); }
+  .status-repair { background: var(--danger); }
+
+  /* Camera Viewfinder */
+  .camera-view {
+    position: relative;
+    width: 100%;
+    height: 420px;
+    background: linear-gradient(180deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    overflow: hidden;
+  }
+  .camera-grid {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+  }
+  .reticle {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 220px; height: 140px;
+    border: 2px solid rgba(255,255,255,0.6);
+    border-radius: 12px;
+  }
+  .reticle::before, .reticle::after {
+    content: '';
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: var(--accent);
+    border-style: solid;
+    border-width: 0;
+  }
+  .reticle::before {
+    top: -2px; left: -2px;
+    border-top-width: 3px;
+    border-left-width: 3px;
+    border-radius: 12px 0 0 0;
+  }
+  .reticle::after {
+    bottom: -2px; right: -2px;
+    border-bottom-width: 3px;
+    border-right-width: 3px;
+    border-radius: 0 0 12px 0;
+  }
+  .reticle-corner-tl {
+    position: absolute;
+    top: -2px; right: -2px;
+    width: 20px; height: 20px;
+    border-top: 3px solid var(--accent);
+    border-right: 3px solid var(--accent);
+    border-radius: 0 12px 0 0;
+  }
+  .reticle-corner-br {
+    position: absolute;
+    bottom: -2px; left: -2px;
+    width: 20px; height: 20px;
+    border-bottom: 3px solid var(--accent);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 0 0 12px;
+  }
+  .scan-line {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 2.5s ease-in-out infinite;
+    box-shadow: 0 0 8px var(--accent);
+  }
+  @keyframes scan {
+    0%, 100% { top: 0; }
+    50% { top: 100%; }
+  }
+  .camera-overlay-top {
+    position: absolute;
+    top: 12px; left: 16px; right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 10;
+  }
+  .session-pill {
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    color: white;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .flash-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    border: none;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .flash-btn svg { width: 20px; height: 20px; }
+  .camera-hint {
+    position: absolute;
+    bottom: 60px;
+    left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.7);
+    font-size: 13px;
+    text-align: center;
+    z-index: 10;
+  }
+
+  /* Form Styles */
+  .form-section {
+    padding: 16px;
+  }
+  .form-group {
+    margin-bottom: 16px;
+  }
+  .form-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--textSecondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+    display: block;
+  }
+  .form-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    font-size: 15px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus { border-color: var(--primary); }
+  .barcode-display {
+    background: var(--bg);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-family: 'Courier New', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .barcode-display svg {
+    width: 20px; height: 20px;
+    color: var(--primary);
+  }
+  .condition-picker {
+    display: flex;
+    gap: 8px;
+  }
+  .condition-option {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .condition-option.selected {
+    border-color: var(--primary);
+    background: #EFF6FF;
+  }
+  .condition-option .condition-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    margin: 0 auto 6px;
+  }
+  .condition-option .condition-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .photo-attach {
+    width: 100%;
+    height: 120px;
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    color: var(--textSecondary);
+    transition: border-color 0.2s;
+  }
+  .photo-attach:hover { border-color: var(--primary); }
+  .photo-attach svg { width: 32px; height: 32px; color: var(--textMuted); }
+  .photo-attach span { font-size: 13px; font-weight: 500; }
+  .photo-thumb {
+    width: 100%;
+    height: 160px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 50%, #93c5fd 100%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .photo-thumb::after {
+    content: '';
+    position: absolute;
+    width: 80px; height: 80px;
+    background: rgba(255,255,255,0.3);
+    border-radius: 50%;
+    top: 20px; right: 20px;
+  }
+  .photo-thumb svg {
+    width: 48px; height: 48px;
+    color: var(--primary);
+    opacity: 0.6;
+  }
+  .btn-primary {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--primary);
+    color: white;
+    font-size: 16px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: background 0.2s, transform 0.15s;
+  }
+  .btn-primary:active { transform: scale(0.98); background: var(--primaryDark); }
+  .btn-secondary {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--bg);
+    color: var(--primary);
+    font-size: 16px;
+    font-weight: 700;
+    border: 2px solid var(--primary);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-secondary:active { background: #DBEAFE; }
+  .btn-danger {
+    width: 100%;
+    padding: 14px;
+    border-radius: 14px;
+    background: #FEE2E2;
+    color: var(--danger);
+    font-size: 16px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  /* Detail Screen */
+  .detail-hero {
+    width: 100%;
+    height: 320px;
+    background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 40%, #a5b4fc 100%);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .detail-hero::before {
+    content: '';
+    position: absolute;
+    width: 150px; height: 150px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 50%;
+    top: 30px; right: 30px;
+  }
+  .detail-hero::after {
+    content: '';
+    position: absolute;
+    width: 80px; height: 80px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 50%;
+    bottom: 40px; left: 40px;
+  }
+  .detail-hero svg {
+    width: 80px; height: 80px;
+    color: var(--primary);
+    opacity: 0.5;
+    z-index: 1;
+  }
+  .detail-content {
+    padding: 20px 16px;
+  }
+  .detail-barcode {
+    font-family: 'Courier New', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .detail-barcode svg { width: 22px; height: 22px; }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label {
+    font-size: 14px;
+    color: var(--textSecondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .detail-label svg { width: 16px; height: 16px; color: var(--textMuted); }
+  .detail-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .detail-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 16px 20px;
+  }
+  .detail-actions .btn-primary, .detail-actions .btn-secondary {
+    flex: 1;
+  }
+
+  /* History */
+  .day-group {
+    padding: 16px 16px 0;
+  }
+  .day-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--textSecondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  .history-card {
+    background: var(--surface);
+    border-radius: 14px;
+    margin: 0 16px 10px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .history-card:active { transform: scale(0.98); }
+  .history-thumb {
+    width: 48px; height: 48px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .history-thumb svg { width: 24px; height: 24px; color: var(--primary); }
+  .history-body { flex: 1; min-width: 0; }
+  .history-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .history-meta {
+    font-size: 12px;
+    color: var(--textSecondary);
+  }
+  .history-status {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .history-status.returned { background: #D1FAE5; color: var(--success); }
+  .history-status.overdue { background: #FEE2E2; color: var(--danger); }
+  .history-status.pending { background: #FEF3C7; color: var(--warning); }
+  .history-status svg { width: 16px; height: 16px; }
+
+  /* Pull to refresh indicator */
+  .ptr-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    color: var(--textMuted);
+    font-size: 13px;
+    gap: 6px;
+  }
+  .ptr-indicator svg {
+    width: 16px; height: 16px;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* Borrower Lookup */
+  .borrower-search {
+    padding: 12px 16px;
+    background: var(--surface);
+  }
+  .profile-card {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primaryDark) 100%);
+    border-radius: 20px;
+    margin: 0 16px 16px;
+    padding: 24px;
+    color: white;
+    box-shadow: var(--shadowLg);
+    position: relative;
+    overflow: hidden;
+  }
+  .profile-card::before {
+    content: '';
+    position: absolute;
+    width: 120px; height: 120px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 50%;
+    top: -20px; right: -20px;
+  }
+  .profile-avatar {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .profile-avatar svg { width: 32px; height: 32px; color: white; }
+  .profile-name {
+    font-size: 22px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .profile-role {
+    font-size: 14px;
+    opacity: 0.8;
+  }
+  .profile-stats {
+    display: flex;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .profile-stat {
+    text-align: center;
+  }
+  .profile-stat-value {
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .profile-stat-label {
+    font-size: 11px;
+    opacity: 0.7;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .overdue-badge {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: var(--danger);
+    color: white;
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(239,68,68,0.4);
+  }
+  .section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    padding: 16px 16px 8px;
+  }
+  .checkout-list {
+    padding: 0 16px;
+  }
+  .checkout-item {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow);
+  }
+  .checkout-item svg { width: 20px; height: 20px; color: var(--primary); flex-shrink: 0; }
+  .checkout-item-body { flex: 1; }
+  .checkout-item-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .checkout-item-due { font-size: 12px; color: var(--danger); font-weight: 600; }
+
+  /* Settings */
+  .settings-group {
+    background: var(--surface);
+    border-radius: 16px;
+    margin: 0 16px 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .settings-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .settings-item:last-child { border-bottom: none; }
+  .settings-item-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .settings-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .settings-icon svg { width: 18px; height: 18px; color: var(--primary); }
+  .settings-label {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .settings-value {
+    font-size: 14px;
+    color: var(--textSecondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .settings-value svg { width: 16px; height: 16px; color: var(--textMuted); }
+  .toggle {
+    width: 50px; height: 28px;
+    border-radius: 14px;
+    background: var(--border);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle.on { background: var(--primary); }
+  .toggle-knob {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle.on .toggle-knob { transform: translateX(22px); }
+  .modal-handle {
+    width: 40px; height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    margin: 8px auto 12px;
+  }
+  .about-section {
+    text-align: center;
+    padding: 24px 16px;
+    color: var(--textMuted);
+  }
+  .about-logo {
+    width: 56px; height: 56px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+  }
+  .about-logo svg { width: 28px; height: 28px; color: white; }
+  .about-title { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+  .about-version { font-size: 13px; }
+
+  /* Tab Bar */
+  .tab-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 84px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    padding-top: 8px;
+    z-index: 200;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+  }
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 4px 12px;
+    border-radius: 12px;
+    transition: background 0.2s;
+  }
+  .tab-item:active { background: var(--bg); }
+  .tab-item svg {
+    width: 24px; height: 24px;
+    color: var(--textMuted);
+    transition: color 0.2s;
+  }
+  .tab-item.active svg { color: var(--primary); }
+  .tab-item span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--textMuted);
+    transition: color 0.2s;
+  }
+  .tab-item.active span { color: var(--primary); }
+  .scan-tab {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: -20px;
+    box-shadow: 0 4px 12px rgba(64,91,138,0.4);
+    border: 4px solid var(--surface);
+  }
+  .scan-tab svg { width: 26px; height: 26px; color: white; }
+
+  /* Manual Entry Overlay */
+  .manual-overlay {
+    position: absolute;
+    bottom: 100px;
+    left: 16px; right: 16px;
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadowLg);
+    z-index: 50;
+    display: none;
+  }
+  .manual-overlay.show { display: block; }
+  .manual-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+
+  /* Summary Row */
+  .summary-row {
+    background: var(--surface);
+    border-radius: 12px;
+    margin: 0 16px 12px;
+    padding: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: var(--shadow);
+  }
+  .summary-stat {
+    text-align: center;
+    flex: 1;
+  }
+  .summary-stat-value {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--primary);
+  }
+  .summary-stat-label {
+    font-size: 11px;
+    color: var(--textSecondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 2px;
+  }
+  .summary-divider {
+    width: 1px;
+    height: 36px;
+    background: var(--border);
+  }
+
+  /* Empty State */
+  .empty-state {
+    text-align: center;
+    padding: 40px 24px;
+    color: var(--textMuted);
+  }
+  .empty-state svg {
+    width: 64px; height: 64px;
+    color: var(--border);
+    margin-bottom: 12px;
+  }
+  .empty-state-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--textSecondary);
+    margin-bottom: 4px;
+  }
+  .empty-state-desc {
+    font-size: 13px;
+  }
+
+  /* Responsive */
+  @media (max-width: 400px) {
+    .phone-frame {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      border: none;
+    }
+    body { padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="phone-frame" id="phoneFrame">
+
+  <!-- ==================== SCREEN 1: SCAN TOOL ==================== -->
+  <div class="screen" id="screen-scan">
+    <div class="camera-view">
+      <div class="camera-grid"></div>
+      <div class="reticle">
+        <div class="reticle-corner-tl"></div>
+        <div class="reticle-corner-br"></div>
+        <div class="scan-line"></div>
+      </div>
+      <div class="camera-overlay-top">
+        <div class="session-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          Session: 3 scanned
+        </div>
+        <button class="flash-btn" onclick="toggleFlash()">
+          <svg id="flashIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </button>
+      </div>
+      <div class="camera-hint">Align barcode within the frame to scan</div>
+    </div>
+
+    <div class="manual-overlay" id="manualOverlay">
+      <div class="manual-title">Manual Barcode Entry</div>
+      <input type="text" class="form-input" placeholder="Enter barcode number..." id="manualBarcode" style="margin-bottom:10px;">
+      <button class="btn-primary" onclick="manualScan()">Scan & Continue</button>
+    </div>
+
+    <div style="padding:16px;">
+      <button class="btn-secondary" onclick="showManual()" style="margin-bottom:10px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px;display:inline;vertical-align:middle;margin-right:6px;"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        Enter Barcode Manually
+      </button>
+      <button class="btn-primary" onclick="navigateTo('screen-form')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width:18px;height:18px;display:inline;vertical-align:middle;margin-right:6px;"><path d="M12 5v14M5 12h14"/></svg>
+        Add Tool to Handoff
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 2: TOOL DETAIL FORM ==================== -->
+  <div class="screen hidden" id="screen-form">
+    <div class="header">
+      <div class="header-row">
+        <button class="back-btn" onclick="goBack()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div style="font-size:17px;font-weight:700;">New Handoff</div>
+        <div style="width:36px;"></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-group">
+        <label class="form-label">Barcode</label>
+        <div class="barcode-display">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+          784392104756
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tool Name</label>
+        <input type="text" class="form-input" placeholder="e.g. Digital Torque Wrench" value="Digital Torque Wrench">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Condition at Checkout</label>
+        <div class="condition-picker">
+          <div class="condition-option selected" onclick="selectCondition(this)">
+            <div class="condition-dot status-good"></div>
+            <div class="condition-label">Good</div>
+          </div>
+          <div class="condition-option" onclick="selectCondition(this)">
+            <div class="condition-dot status-fair"></div>
+            <div class="condition-label">Fair</div>
+          </div>
+          <div class="condition-option" onclick="selectCondition(this)">
+            <div class="condition-dot status-repair"></div>
+            <div class="condition-label">Needs Repair</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Borrower Name</label>
+        <input type="text" class="form-input" placeholder="Search borrower..." value="Mike Torres">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Expected Return</label>
+        <input type="datetime-local" class="form-input" value="2026-06-15T17:00">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Photo Attachment</label>
+        <div class="photo-thumb">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="saveHandoff()">Save Handoff</button>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 3: HANDOFF BOARD ==================== -->
+  <div class="screen hidden" id="screen-board">
+    <div class="header">
+      <div class="header-title">Handoff Board</div>
+      <div class="header-subtitle">Active tool checkouts</div>
+    </div>
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" class="search-input" placeholder="Search tools or borrowers...">
+      </div>
+    </div>
+    <div class="filter-chips">
+      <div class="chip active" onclick="selectChip(this)">All</div>
+      <div class="chip" onclick="selectChip(this)">Overdue</div>
+      <div class="chip" onclick="selectChip(this)">Returned</div>
+      <div class="chip" onclick="selectChip(this)">Today</div>
+    </div>
+
+    <div class="summary-row">
+      <div class="summary-stat">
+        <div class="summary-stat-value">12</div>
+        <div class="summary-stat-label">Active</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-stat-value" style="color:var(--danger);">3</div>
+        <div class="summary-stat-label">Overdue</div>
+      </div>
+      <div class="summary-divider"></div>
+      <div class="summary-stat">
+        <div class="summary-stat-value" style="color:var(--success);">28</div>
+        <div class="summary-stat-label">Today</div>
+      </div>
+    </div>
+
+    <div class="card" onclick="navigateTo('screen-detail')">
+      <div class="card-row">
+        <div class="card-img">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title">Digital Torque Wrench</div>
+          <div class="card-meta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            784392104756
+          </div>
+          <div class="card-footer">
+            <div class="chip-borrower">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Mike Torres
+            </div>
+            <div class="badge badge-warning">Due 5:00 PM</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" onclick="navigateTo('screen-detail')">
+      <div class="card-row">
+        <div class="card-img" style="background:linear-gradient(135deg,#fef3c7,#fde68a);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title">Laser Level Kit</div>
+          <div class="card-meta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            892104673291
+          </div>
+          <div class="card-footer">
+            <div class="chip-borrower">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              Sarah Chen
+            </div>
+            <div class="badge badge-danger">Overdue</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" onclick="navigateTo('screen-detail')">
+      <div class="card-row">
+        <div class="card-img" style="background:linear-gradient(135deg,#d1fae5,#a7f3d0);">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <div class="card-body">
+          <div class="card-title">Multimeter Pro 3000</div>
+          <div class="card-meta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+            673829104756
+          </div>
+          <div class="card-footer">
+            <div class="chip-borrower">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              James Wilson
+            </div>
+            <div class="badge badge-primary">Due Tomorrow</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 4: HANDOFF DETAIL ==================== -->
+  <div class="screen push-in" id="screen-detail">
+    <div class="detail-hero">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+    </div>
+    <div class="header" style="position:absolute;top:0;left:0;right:0;background:transparent;box-shadow:none;">
+      <div class="header-row">
+        <button class="back-btn" style="background:rgba(0,0,0,0.3);color:white;backdrop-filter:blur(10px);" onclick="goBack()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div style="width:36px;"></div>
+      </div>
+    </div>
+    <div class="detail-content">
+      <div class="detail-barcode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        784392104756
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Borrower
+        </div>
+        <div class="detail-value">Mike Torres</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Checked Out
+        </div>
+        <div class="detail-value">Jun 15, 9:30 AM</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Expected Return
+        </div>
+        <div class="detail-value" style="color:var(--warning);">Jun 15, 5:00 PM</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Actual Return
+        </div>
+        <div class="detail-value" style="color:var(--textMuted);">--</div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          Condition (Checkout)
+        </div>
+        <div class="detail-value" style="display:flex;align-items:center;gap:6px;">
+          <div class="status-dot status-good"></div> Good
+        </div>
+      </div>
+      <div class="detail-row">
+        <div class="detail-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          Condition (Return)
+        </div>
+        <div class="detail-value" style="color:var(--textMuted);">Pending</div>
+      </div>
+    </div>
+    <div class="detail-actions">
+      <button class="btn-secondary" onclick="navigateTo('screen-form')">Edit</button>
+      <button class="btn-primary" onclick="markReturned()">Mark Returned</button>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 5: HISTORY LOG ==================== -->
+  <div class="screen hidden" id="screen-history">
+    <div class="header">
+      <div class="header-title">History Log</div>
+      <div class="header-subtitle">Completed handoffs</div>
+    </div>
+    <div class="search-bar">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" class="search-input" placeholder="Search history...">
+      </div>
+    </div>
+
+    <div class="ptr-indicator">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+      Pull to refresh
+    </div>
+
+    <div class="day-group">
+      <div class="day-label">Today, June 15</div>
+    </div>
+    <div class="history-card">
+      <div class="history-thumb">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <div class="history-body">
+        <div class="history-title">Digital Torque Wrench</div>
+        <div class="history-meta">Mike Torres &middot; Returned 10:45 AM</div>
+      </div>
+      <div class="history-status returned">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+    </div>
+    <div class="history-card">
+      <div class="history-thumb" style="background:linear-gradient(135deg,#fef3c7,#fde68a);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      </div>
+      <div class="history-body">
+        <div class="history-title">Laser Level Kit</div>
+        <div class="history-meta">Sarah Chen &middot; Returned 9:15 AM</div>
+      </div>
+      <div class="history-status returned">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+    </div>
+
+    <div class="day-group">
+      <div class="day-label">Yesterday, June 14</div>
+    </div>
+    <div class="history-card">
+      <div class="history-thumb" style="background:linear-gradient(135deg,#d1fae5,#a7f3d0);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="history-body">
+        <div class="history-title">Multimeter Pro 3000</div>
+        <div class="history-meta">James Wilson &middot; Returned 6:30 PM</div>
+      </div>
+      <div class="history-status returned">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+    </div>
+    <div class="history-card">
+      <div class="history-thumb" style="background:linear-gradient(135deg,#fee2e2,#fecaca);">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </div>
+      <div class="history-body">
+        <div class="history-title">Thermal Imaging Camera</div>
+        <div class="history-meta">Alex Park &middot; Overdue, returned 8:00 PM</div>
+      </div>
+      <div class="history-status overdue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 6: BORROWER LOOKUP ==================== -->
+  <div class="screen push-in" id="screen-borrower">
+    <div class="header">
+      <div class="header-row">
+        <button class="back-btn" onclick="goBack()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div style="font-size:17px;font-weight:700;">Borrower Lookup</div>
+        <div style="width:36px;"></div>
+      </div>
+    </div>
+    <div class="borrower-search">
+      <div class="search-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" class="search-input" placeholder="Search by name or ID..." value="Mike Torres">
+      </div>
+    </div>
+    <div class="profile-card">
+      <div class="overdue-badge">2</div>
+      <div class="profile-avatar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <div class="profile-name">Mike Torres</div>
+      <div class="profile-role">Senior Maintenance Tech</div>
+      <div class="profile-stats">
+        <div class="profile-stat">
+          <div class="profile-stat-value">3</div>
+          <div class="profile-stat-label">Current</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">2</div>
+          <div class="profile-stat-label">Overdue</div>
+        </div>
+        <div class="profile-stat">
+          <div class="profile-stat-value">47</div>
+          <div class="profile-stat-label">Total</div>
+        </div>
+      </div>
+    </div>
+    <div class="section-title">Current Checkouts</div>
+    <div class="checkout-list">
+      <div class="checkout-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+        <div class="checkout-item-body">
+          <div class="checkout-item-title">Digital Torque Wrench</div>
+          <div class="checkout-item-due">Due today 5:00 PM</div>
+        </div>
+      </div>
+      <div class="checkout-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <div class="checkout-item-body">
+          <div class="checkout-item-title">Thermal Imaging Camera</div>
+          <div class="checkout-item-due">Overdue by 1 day</div>
+        </div>
+      </div>
+      <div class="checkout-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <div class="checkout-item-body">
+          <div class="checkout-item-title">Laser Level Kit</div>
+          <div class="checkout-item-due">Due tomorrow 9:00 AM</div>
+        </div>
+      </div>
+    </div>
+    <div style="padding:16px;">
+      <button class="btn-secondary" onclick="navigateTo('screen-history')">View Full Checkout History</button>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 7: SETTINGS ==================== -->
+  <div class="screen modal-up" id="screen-settings">
+    <div class="modal-handle"></div>
+    <div class="header" style="padding-top:16px;">
+      <div class="header-row">
+        <div style="width:36px;"></div>
+        <div style="font-size:17px;font-weight:700;">Settings</div>
+        <button class="header-action" style="background:var(--bg);color:var(--text);" onclick="closeSettings()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <div class="settings-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <div class="settings-label">Default Return Time</div>
+        </div>
+        <div class="settings-value">End of shift (5:00 PM)</div>
+      </div>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <div class="settings-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+          </div>
+          <div class="settings-label">Location Label</div>
+        </div>
+        <div class="settings-value">Building C, Tool Crib</div>
+      </div>
+      <div class="settings-item">
+        <div class="settings-item-left">
+          <div class="settings-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          </div>
+          <div class="settings-label">Email Notifications</div>
+        </div>
+        <div class="toggle on" onclick="toggleSwitch(this)"><div class="toggle-knob"></div></div>
+      </div>
+    </div>
+    <div class="settings-group">
+      <div class="settings-item" onclick="exportLog()">
+        <div class="settings-item-left">
+          <div class="settings-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </div>
+          <div class="settings-label">Export Handoff Log</div>
+        </div>
+        <div class="settings-value">
+          CSV
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+      <div class="settings-item" onclick="clearHistory()">
+        <div class="settings-item-left">
+          <div class="settings-icon" style="background:#FEE2E2;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--danger);"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+          </div>
+          <div class="settings-label" style="color:var(--danger);">Clear History</div>
+        </div>
+        <div class="settings-value">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="about-section">
+      <div class="about-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <div class="about-title">Tool Room Handoff Log</div>
+      <div class="about-version">Version 1.0.0 &middot; Build 2026.06.15</div>
+      <div style="font-size:12px;margin-top:8px;opacity:0.6;">Crafted for maintenance technicians</div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB BAR ==================== -->
+  <div class="tab-bar" id="tabBar">
+    <div class="tab-item" onclick="switchTab('screen-board')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>Board</span>
+    </div>
+    <div class="tab-item" onclick="switchTab('screen-history')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>History</span>
+    </div>
+    <div class="scan-tab" onclick="switchTab('screen-scan')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+    </div>
+    <div class="tab-item" onclick="navigateTo('screen-borrower')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>Borrowers</span>
+    </div>
+    <div class="tab-item" onclick="openSettings()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span>Settings</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const screens = ['screen-scan','screen-form','screen-board','screen-detail','screen-history','screen-borrower','screen-settings'];
+  let currentScreen = 'screen-scan';
+  let screenStack = [];
+
+  function showScreen(id) {
+    screens.forEach(s => {
+      const el = document.getElementById(s);
+      if (s === id) {
+        el.classList.remove('hidden');
+        if (el.classList.contains('push-in')) {
+          el.classList.add('push-active');
+          el.classList.remove('push-in');
+        }
+        if (el.classList.contains('modal-up')) {
+          el.classList.add('modal-active');
+          el.classList.remove('modal-up');
+        }
+      } else {
+        if (!el.classList.contains('push-in') && !el.classList.contains('modal-up') && !el.classList.contains('hidden')) {
+          if (id === 'screen-detail' || id === 'screen-borrower') {
+            el.classList.add('push-out');
+          }
+        }
+      }
+    });
+    currentScreen = id;
+    updateTabBar(id);
+  }
+
+  function hideScreen(id) {
+    const el = document.getElementById(id);
+    if (el.classList.contains('push-active')) {
+      el.classList.remove('push-active');
+      el.classList.add('push-in');
+    }
+    if (el.classList.contains('modal-active')) {
+      el.classList.remove('modal-active');
+      el.classList.add('modal-up');
+    }
+    setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('push-out');
+    }, 300);
+  }
+
+  function navigateTo(id) {
+    if (currentScreen === id) return;
+    screenStack.push(currentScreen);
+    const prev = document.getElementById(currentScreen);
+    const next = document.getElementById(id);
+    next.classList.remove('hidden');
+    if (next.classList.contains('push-in')) {
+      requestAnimationFrame(() => {
+        next.classList.add('push-active');
+        next.classList.remove('push-in');
+      });
+    }
+    if (next.classList.contains('modal-up')) {
+      requestAnimationFrame(() => {
+        next.classList.add('modal-active');
+        next.classList.remove('modal-up');
+      });
+    }
+    if (id === 'screen-detail' || id === 'screen-borrower') {
+      prev.classList.add('push-out');
+    }
+    currentScreen = id;
+    updateTabBar(id);
+  }
+
+  function goBack() {
+    if (screenStack.length === 0) return;
+    const prev = screenStack.pop();
+    const curr = document.getElementById(currentScreen);
+    const backTo = document.getElementById(prev);
+    if (curr.classList.contains('push-active')) {
+      curr.classList.remove('push-active');
+      curr.classList.add('push-in');
+    }
+    if (curr.classList.contains('modal-active')) {
+      curr.classList.remove('modal-active');
+      curr.classList.add('modal-up');
+    }
+    backTo.classList.remove('push-out');
+    setTimeout(() => {
+      curr.classList.add('hidden');
+    }, 300);
+    currentScreen = prev;
+    updateTabBar(prev);
+  }
+
+  function switchTab(id) {
+    if (currentScreen === id) return;
+    screenStack = [];
+    screens.forEach(s => {
+      const el = document.getElementById(s);
+      el.classList.add('hidden');
+      el.classList.remove('push-active','push-out','modal-active');
+      if (s === 'screen-detail' || s === 'screen-borrower') el.classList.add('push-in');
+      if (s === 'screen-settings') el.classList.add('modal-up');
+    });
+    const target = document.getElementById(id);
+    target.classList.remove('hidden');
+    if (target.classList.contains('push-in')) {
+      target.classList.add('push-active');
+      target.classList.remove('push-in');
+    }
+    currentScreen = id;
+    updateTabBar(id);
+  }
+
+  function updateTabBar(id) {
+    const tabs = document.querySelectorAll('.tab-item');
+    const tabMap = { 'screen-board':0, 'screen-history':1, 'screen-scan':2, 'screen-borrower':3, 'screen-settings':4 };
+    tabs.forEach((t,i) => t.classList.toggle('active', i === tabMap[id]));
+  }
+
+  function openSettings() {
+    navigateTo('screen-settings');
+  }
+  function closeSettings() {
+    goBack();
+  }
+
+  function toggleFlash() {
+    const icon = document.getElementById('flashIcon');
+    const on = icon.getAttribute('data-on') === 'true';
+    icon.innerHTML = on
+      ? '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>'
+      : '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" style="fill:currentColor"/>';
+    icon.setAttribute('data-on', String(!on));
+  }
+
+  function showManual() {
+    document.getElementById('manualOverlay').classList.toggle('show');
+  }
+  function manualScan() {
+    const val = document.getElementById('manualBarcode').value;
+    if (val) navigateTo('screen-form');
+  }
+
+  function selectCondition(el) {
+    document.querySelectorAll('.condition-option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+  function selectChip(el) {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+  }
+  function toggleSwitch(el) {
+    el.classList.toggle('on');
+  }
+  function saveHandoff() {
+    alert('Handoff saved successfully!');
+    switchTab('screen-board');
+  }
+  function markReturned() {
+    alert('Tool marked as returned!');
+    goBack();
+  }
+  function exportLog() {
+    alert('Handoff log exported as CSV');
+  }
+  function clearHistory() {
+    if (confirm('Are you sure you want to clear all history? This cannot be undone.')) {
+      alert('History cleared');
+    }
+  }
+
+  // Initialize
+  showScreen('screen-scan');
+  updateTabBar('screen-scan');
+</script>
+
+</body>
+</html>

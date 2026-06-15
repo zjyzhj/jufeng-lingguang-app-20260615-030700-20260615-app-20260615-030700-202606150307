@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tool_room_handoff_log/main.dart';
+
+void main() {
+  testWidgets('shows all seven product routes without generic scaffold',
+      (tester) async {
+    await tester
+        .pumpWidget(ToolHandoffApp(repository: MemoryHandoffRepository()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tool Room Handoff Log'), findsOneWidget);
+    for (final label in <String>[
+      'Scan Tool',
+      'Tool Detail Form',
+      'Handoff Board',
+      'Handoff Detail',
+      'History Log',
+      'Borrower Lookup',
+      'Settings',
+    ]) {
+      expect(find.text(label), findsWidgets);
+    }
+    expect(
+        find.text('You have pushed the button this many times:'), findsNothing);
+  });
+
+  testWidgets(
+      'creates a handoff, reads back attachment count, and advances status flow',
+      (tester) async {
+    await tester
+        .pumpWidget(ToolHandoffApp(repository: MemoryHandoffRepository()));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('capture_tag_button')));
+    await tester.tap(find.byKey(const Key('capture_tag_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tool Detail Form'), findsWidgets);
+
+    await tester.ensureVisible(find.byKey(const Key('tool_name_field')));
+    await tester.enterText(
+        find.byKey(const Key('tool_name_field')), 'Calibrated press gauge');
+    await tester.ensureVisible(find.byKey(const Key('borrower_name_field')));
+    await tester.enterText(
+        find.byKey(const Key('borrower_name_field')), 'Jordan Pike');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('save_handoff_button')));
+    await tester.tap(find.byKey(const Key('save_handoff_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Handoff Board'), findsWidgets);
+    expect(find.text('Calibrated press gauge'), findsOneWidget);
+    expect(find.text('Jordan Pike'), findsOneWidget);
+
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('captured'), findsOneWidget);
+    expect(find.textContaining('1 media placeholder'), findsOneWidget);
+
+    for (var i = 0; i < 4; i++) {
+      await tester
+          .ensureVisible(find.byKey(const Key('advance_status_button')));
+      await tester.tap(find.byKey(const Key('advance_status_button')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('exported'), findsWidgets);
+  });
+
+  testWidgets('searches borrower and exposes export settings entry',
+      (tester) async {
+    final now = DateTime(2026, 6, 15, 8);
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'handoff-test',
+          barcode: 'TAG-9001',
+          toolName: 'Impact driver',
+          borrowerName: 'Avery Stone',
+          condition: 'fair',
+          checkoutAt: now,
+          expectedReturnAt: now.add(const Duration(hours: 8)),
+          attachmentCount: 3,
+          status: HandoffStatus.exportReady,
+          history: const ['captured: seeded test record'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(ToolHandoffApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Borrower Lookup'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('borrower_search_field')), 'Avery');
+    await tester.pumpAndSettle();
+    expect(find.text('Impact driver'), findsOneWidget);
+    expect(find.text('1 current checkouts'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Export handoff log button'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('export_log_button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Exported 1 ready handoff'), findsWidgets);
+  });
+}
