@@ -182,4 +182,70 @@ void main() {
     expect(find.text('Loaner ladder'), findsOneWidget);
     expect(find.text('Inspection camera'), findsNothing);
   });
+
+  testWidgets(
+      'removes media from a board record through the detail form and persists readback',
+      (tester) async {
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'media-edit-handoff',
+          barcode: 'TAG-MEDIA',
+          toolName: 'Fiber scope camera',
+          borrowerName: 'Maya Chen',
+          condition: 'good',
+          checkoutAt: DateTime(2026, 6, 15, 9),
+          expectedReturnAt: DateTime(2026, 6, 15, 17),
+          attachmentCount: 3,
+          status: HandoffStatus.captured,
+          history: const ['captured: seeded media record'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: handoffBoardPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fiber scope camera'), findsOneWidget);
+    expect(find.text('3 media'), findsOneWidget);
+
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3 media placeholder'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Edit button'));
+    await tester.tap(find.text('Edit button'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tool Detail Form'), findsWidgets);
+    expect(find.textContaining('3 attachment(s)'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('remove_media_button')));
+    await tester.tap(find.byKey(const Key('remove_media_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('remove_media_button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 attachment(s)'), findsOneWidget);
+    expect(find.textContaining('Removed media placeholder · 1 attached'),
+        findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('save_handoff_button')));
+    await tester.tap(find.byKey(const Key('save_handoff_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Handoff Board'), findsWidgets);
+    expect(find.text('1 media'), findsOneWidget);
+
+    final saved = await repository.loadHandoffs();
+    expect(saved, hasLength(1));
+    expect(saved.single.attachmentCount, 1);
+    expect(
+        saved.single.history.last, 'updated: saved with 1 media attachment(s)');
+  });
 }

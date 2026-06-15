@@ -41,6 +41,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   var _filter = 'all';
   var _statusMessage = 'Ready to scan tool tags';
   var _selectedRecordId = '';
+  String? _editingRecordId;
   var _handoffs = <HandoffRecord>[];
   var _settings = AppSettings.defaults;
 
@@ -156,6 +157,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
 
   Future<void> _captureTag() async {
     setState(() {
+      _editingRecordId = null;
+      _formAttachmentCount = 1;
       _barcodeController.text =
           'TAG-${DateTime.now().millisecondsSinceEpoch % 9000 + 1000}';
       _statusMessage = 'Draft captured for ${_barcodeController.text}';
@@ -163,19 +166,82 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     });
   }
 
+  void _addDraftMedia() {
+    setState(() {
+      _formAttachmentCount++;
+      _statusMessage =
+          'Added media placeholder · $_formAttachmentCount attached';
+    });
+  }
+
+  void _replaceDraftMedia() {
+    setState(() {
+      if (_formAttachmentCount == 0) {
+        _formAttachmentCount = 1;
+      }
+      _statusMessage =
+          'Replaced media placeholder · $_formAttachmentCount attached';
+    });
+  }
+
+  void _removeDraftMedia() {
+    setState(() {
+      if (_formAttachmentCount > 0) {
+        _formAttachmentCount--;
+      }
+      _statusMessage =
+          'Removed media placeholder · $_formAttachmentCount attached';
+    });
+  }
+
   Future<void> _saveHandoff() async {
     final now = DateTime.now();
+    final barcode = _barcodeController.text.trim().isEmpty
+        ? 'MANUAL-${now.millisecondsSinceEpoch % 1000}'
+        : _barcodeController.text.trim();
+    final toolName = _toolController.text.trim().isEmpty
+        ? 'Unlabeled shop tool'
+        : _toolController.text.trim();
+    final borrowerName = _borrowerController.text.trim().isEmpty
+        ? 'Unassigned borrower'
+        : _borrowerController.text.trim();
+    final editingRecordId = _editingRecordId;
+    final editingIndex = editingRecordId == null
+        ? -1
+        : _handoffs.indexWhere((record) => record.id == editingRecordId);
+
+    if (editingIndex >= 0) {
+      final current = _handoffs[editingIndex];
+      final updated = current.copyWith(
+        barcode: barcode,
+        toolName: toolName,
+        borrowerName: borrowerName,
+        condition: _condition,
+        attachmentCount: _formAttachmentCount,
+        history: [
+          ...current.history,
+          'updated: saved with $_formAttachmentCount media attachment(s)',
+        ],
+      );
+      setState(() {
+        _handoffs = _handoffs
+            .map((record) => record.id == updated.id ? updated : record)
+            .toList();
+        _selectedRecordId = updated.id;
+        _editingRecordId = null;
+        _statusMessage =
+            'Updated ${updated.toolName} with $_formAttachmentCount media attachment(s)';
+        _pageIndex = 2;
+      });
+      await _persistHandoffs();
+      return;
+    }
+
     final record = HandoffRecord(
       id: 'handoff-${now.microsecondsSinceEpoch}',
-      barcode: _barcodeController.text.trim().isEmpty
-          ? 'MANUAL-${now.millisecondsSinceEpoch % 1000}'
-          : _barcodeController.text.trim(),
-      toolName: _toolController.text.trim().isEmpty
-          ? 'Unlabeled shop tool'
-          : _toolController.text.trim(),
-      borrowerName: _borrowerController.text.trim().isEmpty
-          ? 'Unassigned borrower'
-          : _borrowerController.text.trim(),
+      barcode: barcode,
+      toolName: toolName,
+      borrowerName: borrowerName,
       condition: _condition,
       checkoutAt: now,
       expectedReturnAt: now.add(Duration(hours: _settings.defaultReturnHours)),
@@ -189,6 +255,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     setState(() {
       _handoffs = [record, ..._handoffs];
       _selectedRecordId = record.id;
+      _editingRecordId = null;
       _statusMessage = 'Saved ${record.toolName} for ${record.borrowerName}';
       _pageIndex = 2;
     });
@@ -446,24 +513,33 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           attachmentCount: _formAttachmentCount,
           large: false,
         ),
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('add_media_button'),
-                onPressed: () => setState(() => _formAttachmentCount++),
-                icon: const Icon(Icons.add_photo_alternate),
-                label: Text('Add media ($_formAttachmentCount)'),
-              ),
+            OutlinedButton.icon(
+              key: const Key('add_media_button'),
+              onPressed: _addDraftMedia,
+              icon: const Icon(Icons.add_photo_alternate),
+              label: Text('Add media ($_formAttachmentCount)'),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('save_handoff_button'),
-                onPressed: _saveHandoff,
-                icon: const Icon(Icons.save),
-                label: const Text('Save handoff'),
-              ),
+            OutlinedButton.icon(
+              key: const Key('replace_media_button'),
+              onPressed: _replaceDraftMedia,
+              icon: const Icon(Icons.swap_horizontal_circle),
+              label: const Text('Replace media'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('remove_media_button'),
+              onPressed: _removeDraftMedia,
+              icon: const Icon(Icons.remove_circle_outline),
+              label: const Text('Remove media'),
+            ),
+            FilledButton.icon(
+              key: const Key('save_handoff_button'),
+              onPressed: _saveHandoff,
+              icon: const Icon(Icons.save),
+              label: const Text('Save handoff'),
             ),
           ],
         ),
@@ -589,7 +665,11 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 _toolController.text = record.toolName;
                 _borrowerController.text = record.borrowerName;
                 _condition = record.condition;
-                setState(() => _pageIndex = 1);
+                setState(() {
+                  _editingRecordId = record.id;
+                  _formAttachmentCount = record.attachmentCount;
+                  _pageIndex = 1;
+                });
               },
               icon: const Icon(Icons.edit),
               label: const Text('Edit button'),
