@@ -7,6 +7,7 @@ const handoffDetailPageId = 'handoff_detail';
 const historyLogPageId = 'history_log';
 const borrowerLookupPageId = 'borrower_lookup';
 const settingsPageId = 'settings';
+const creditStorePageId = 'credit_store';
 const onboardingPageId = 'onboarding';
 const aboutPageId = 'about';
 const scanToolDetailPageId = 'scan_tool_detail';
@@ -112,6 +113,17 @@ const handoffPageInventory = <HandoffPageSpec>[
     primaryPageIndex: 6,
   ),
   HandoffPageSpec(
+    pageId: creditStorePageId, // page_id: credit_store
+    // pageContractId = 'credit_store'; routeName = '/credit_store'; widget_class = HandoffHomePage._buildCreditStore
+    title: 'Credit Store',
+    icon: Icons.add_card,
+    routeName: '/credit_store',
+    widgetClass: 'HandoffHomePage._buildCreditStore',
+    stateEvidence:
+        '_settings.evidenceCredits plus in_app_purchase consumable catalog state',
+    primaryPageIndex: 7,
+  ),
+  HandoffPageSpec(
     pageId: onboardingPageId, // page_id: onboarding
     // pageContractId = 'onboarding'; routeName = '/onboarding'; widget_class = HandoffHomePage._buildScanTool onboarding card
     title: 'Onboarding',
@@ -184,6 +196,7 @@ final primaryHandoffPages = <HandoffPageSpec>[
   handoffPageInventory[4],
   handoffPageInventory[5],
   handoffPageInventory[6],
+  handoffPageInventory[7],
 ];
 
 int primaryPageIndexForPageId(String pageId) {

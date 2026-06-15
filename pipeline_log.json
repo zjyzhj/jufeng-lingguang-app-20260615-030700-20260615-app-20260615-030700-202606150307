@@ -1,0 +1,299 @@
+{
+  "schema_version": "pipeline-log.v1",
+  "run_id": "app-20260615-074326-20260615074326",
+  "intent": "自动做产品创意并产包，先从市场情报和竞品里发现机会，不预设具体应用创意",
+  "pipeline_version": "b831072",
+  "started_at": "2026-06-15T07:43:26Z",
+  "completed_at": "2026-06-15T07:43:32Z",
+  "status": "PASS",
+  "stages": [
+    {
+      "stage_id": "market_intelligence",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:26Z",
+      "completed_at": "2026-06-15T07:43:26Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/market_intelligence",
+      "report_sha256": null,
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "reference_interaction_reverse",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:26Z",
+      "completed_at": "2026-06-15T07:43:26Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/reference_interaction_reverse",
+      "report_sha256": null,
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "creative_stage",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:26Z",
+      "completed_at": "2026-06-15T07:43:26Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/creative_stage",
+      "report_sha256": null,
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "product_design",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:27Z",
+      "completed_at": "2026-06-15T07:43:27Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/product_design",
+      "report_sha256": null,
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "pm_requirements",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:27Z",
+      "completed_at": "2026-06-15T07:43:27Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/product_requirements/product_readiness_verdict.json",
+      "report_sha256": "0e1c3e94079c4ce174d4c5dcaa900b56ed6a4f441e762a95f767684f26b8132b",
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "generated_flutter_project",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:27Z",
+      "completed_at": "2026-06-15T07:43:27Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/source_repo",
+      "report_sha256": null,
+      "blocker_code": "ios_contact_sheet_missing,ios_runtime_screenshots_missing,runtime_screenshots_missing",
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "codex_team_external_worker_evidence",
+      "status": "blocked",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:30Z",
+      "completed_at": "2026-06-15T07:43:30Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/omx_evidence",
+      "report_sha256": null,
+      "blocker_code": "codex_team_execution_evidence_required",
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "evidence_evaluation",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:30Z",
+      "completed_at": "2026-06-15T07:43:30Z",
+      "output_path": null,
+      "report_sha256": null,
+      "blocker_code": null,
+      "blocker_reason": null
+    },
+    {
+      "stage_id": "package_quality_verdict",
+      "status": "pass",
+      "command": [],
+      "provenance_type": "pipeline",
+      "source_manifest_path": null,
+      "started_at": "2026-06-15T07:43:32Z",
+      "completed_at": "2026-06-15T07:43:32Z",
+      "output_path": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/package_quality_verdict.json",
+      "report_sha256": "df35bf9be1ba257bfa656e70ac66f54cc7e41b42a7064947630b6d30a0c13b21",
+      "blocker_code": null,
+      "blocker_reason": null
+    }
+  ],
+  "omx_traces": [
+    {
+      "stage": "codex_team_handoff",
+      "action": "write_handoff",
+      "params": {
+        "requested_team_name": "gapp-app-20260615-074326-app-2026",
+        "actual_team_name": "gapp-app-20260615-074326-app-2026",
+        "monitored_team_name": null,
+        "platform": "ios",
+        "dispatch_ref": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/omx/dispatch.json",
+        "team_bootstrap_ref": null
+      },
+      "started_at": "2026-06-15T07:43:30Z",
+      "completed_at": "2026-06-15T07:43:30Z",
+      "result_summary": "handoff_created=True cli_invocation=False bootstrap=None error=None"
+    },
+    {
+      "stage": "codex_team_evidence_gate",
+      "action": "wait_for_external_evidence",
+      "params": {
+        "runtime": "codex_native_agent_delivery"
+      },
+      "started_at": "2026-06-15T07:43:30Z",
+      "completed_at": "2026-06-15T07:43:30Z",
+      "result_summary": "blocker=codex_team_execution_evidence_required handoff_created=True"
+    }
+  ],
+  "llm_calls": [
+    {
+      "stage": "creative_stage",
+      "model": "codex_agent",
+      "prompt_hash": "73e75fcc61c4d7ed12bbf42ef0ea07edb74361d927f5a41d3c637c23b8de993c",
+      "tokens_in": null,
+      "tokens_out": null,
+      "response_summary": "selected=Tool Room Handoff Log; valid=True",
+      "selected_branch": "idea-1",
+      "runner": "codex_agent",
+      "artifact_path": "creative_stage/creative_agent_output.json"
+    }
+  ],
+  "recovery_events": [
+    {
+      "stage": "generated_flutter_project",
+      "error": "existing_worker_package_artifacts_present",
+      "strategy": "source_repo_package_artifacts_refresh",
+      "attempts": [],
+      "final_outcome": "pass"
+    }
+  ],
+  "artifacts": [
+    {
+      "type": "creative_stage_contract",
+      "path": "creative_stage/creative_stage_contract.json",
+      "sha256": "7b1bd635e4a95493ccc2f888cde6d71738861f0ff7db7f1e432c0c468e764363"
+    },
+    {
+      "type": "creative_agent_handoff",
+      "path": "creative_stage/creative_agent_handoff.md",
+      "sha256": "427b7a0f6dd64fd47c074c8271b38f8e0c16a542a49c618907a230daf25ac6d9"
+    },
+    {
+      "type": "creative_agent_readback",
+      "path": "creative_stage/creative_agent_readback.json",
+      "sha256": "3b627a72f241fa4afd4742b94ef71a6edadc62dca0e8c731a51af91560e8d45b"
+    },
+    {
+      "type": "creative_agent_runner",
+      "path": "creative_stage/creative_agent_runner.json",
+      "sha256": "297ce6b70da65c103a9816fbdda1ce9b2e52f48a0c4d48aab0c206869fbf4486"
+    },
+    {
+      "type": "creative_agent_output",
+      "path": "creative_stage/creative_agent_output.json",
+      "sha256": "5feedc4a0d5e0e8d95ef1db4233a979fd44db6ee8c56172a679e6baa37cb5919"
+    },
+    {
+      "type": "appspec",
+      "path": "appspec.yaml",
+      "sha256": "76391c6af7d22e9192a98ce2c8ae6a0ccdfe7bd32c17561cdee7b4189e652cc8"
+    },
+    {
+      "type": "brief",
+      "path": "omx/brief.md",
+      "sha256": "bc48b937564d2029d19b40816f0b02314d0ef07fa5c0fbfd4720d901866c810b"
+    },
+    {
+      "type": "product_epic",
+      "path": "omx/product_epic.json",
+      "sha256": "3435ee89cfb4f5d84002492ae4cf3110ac5d1aac9eb70b3db70a3ac341a79be4"
+    },
+    {
+      "type": "feature_inventory",
+      "path": "feature_inventory.json",
+      "sha256": "bf5f9d67d02e473abf3d7490b21f241ac1704df5a3492d7d43cc97a1e152a015"
+    },
+    {
+      "type": "product_requirements",
+      "path": "product_requirements/product_requirements.json",
+      "sha256": "a6091375ffd6e8bdbe36775226f16f318fefb9a7333c614ca2ff5ad5f959665f"
+    },
+    {
+      "type": "product_readiness_verdict",
+      "path": "product_requirements/product_readiness_verdict.json",
+      "sha256": "0e1c3e94079c4ce174d4c5dcaa900b56ed6a4f441e762a95f767684f26b8132b"
+    },
+    {
+      "type": "requirements_review",
+      "path": "product_requirements/requirements_review.json",
+      "sha256": "dcec8355080abddf983649a5929ab75ee3ea0f29687d51d06f4764693912b848"
+    },
+    {
+      "type": "concept",
+      "path": "creative_stage/selected_concept.json",
+      "sha256": "15883ed58724fd04f82a804c742c5a2939e0e810d7180a55d8167d38107b3007"
+    },
+    {
+      "type": "screen_blueprints",
+      "path": "creative_stage/screen_blueprints.json",
+      "sha256": "54957bb229fed15576003df1a9f5bcded7c90842b1bdc9303ee4ae156222166a"
+    },
+    {
+      "type": "market_structure_archetype",
+      "path": "creative_stage/market_structure_archetype.json",
+      "sha256": "715d13d0d313cb0333021379bf486bcfbc9a62bc64f5e2e192ecf0af27258403"
+    },
+    {
+      "type": "concept_brief",
+      "path": "creative_stage/concept_brief.json",
+      "sha256": "42ad2458b46d5594fa847bde031a2f18d77792489e0353fac6eebec0e87f909b"
+    },
+    {
+      "type": "experience_architecture",
+      "path": "creative_stage/experience_architecture.json",
+      "sha256": "56cda3a6afb867a71ba11b0ee8f0e7a245937a43d34949cf0bce992dfc6f896e"
+    },
+    {
+      "type": "route_graph",
+      "path": "creative_stage/route_graph.json",
+      "sha256": "472aefd39c86f899a34551360cc68bbb02489dd43589d57adcd6d08dcc51096b"
+    },
+    {
+      "type": "object_model",
+      "path": "creative_stage/object_model.json",
+      "sha256": "a97e0040f76d0589d8c8d3c2c6b7b9d4f3837d541616810e71e3b7d3cb9e74d8"
+    },
+    {
+      "type": "state_model",
+      "path": "creative_stage/state_model.json",
+      "sha256": "f80975a8dfc6c041834bf354ba3f05a62b847630b710f8faff5d951cb4d2b810"
+    },
+    {
+      "type": "primary_flows",
+      "path": "creative_stage/primary_flows.json",
+      "sha256": "42e15312cd9ec5611c2d944cd8ceb3667e9cac0f27cabba0ad3f92682320aef4"
+    },
+    {
+      "type": "interaction_requirements",
+      "path": "creative_stage/interaction_requirements.json",
+      "sha256": "7c775f5f70c40a44546c460fcf993a97acc835b7c0246b1974d409602fab3d0b"
+    },
+    {
+      "type": "omx_evidence_seed",
+      "path": "omx_evidence",
+      "sha256": "20abd5443c68dda640ef6b947ede36fd6cf83b8e15545885fa7de678d1a348b7"
+    },
+    {
+      "type": "omx_dispatch",
+      "path": "omx/dispatch.json",
+      "sha256": "bf1d2190252c706b7ba959b04a1e0ef2dea063edf20541f827ffbe4293748b1b"
+    }
+  ]
+}

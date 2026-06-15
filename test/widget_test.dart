@@ -627,7 +627,7 @@ void main() {
   });
 
   testWidgets(
-      '1.0.0 release readiness readback summarizes MVP flows and keeps main chain accessible',
+      '1.1.0 release readiness readback summarizes MVP flows and keeps main chain accessible',
       (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -640,8 +640,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('release_readiness_card')), findsOneWidget);
-    expect(find.text('1.0.0 MVP Acceptance'), findsOneWidget);
-    expect(find.text('1.0.0+10'), findsOneWidget);
+    expect(find.text('1.1.0 MVP Acceptance'), findsOneWidget);
+    expect(find.text('1.1.0+11'), findsWidgets);
     expect(find.text('PASS · 0 P0 blockers'), findsOneWidget);
     expect(
       find.text(
@@ -655,6 +655,20 @@ void main() {
     );
     expect(
         find.byKey(const Key('release_readiness_explanation')), findsOneWidget);
+    expect(find.byKey(const Key('iap_balance_card')), findsOneWidget);
+    expect(find.text('1.1.0 Evidence Credit Balance'), findsOneWidget);
+    expect(find.text('100 evidence credits available'), findsWidgets);
+    expect(find.byKey(const Key('protocol_links_card')), findsOneWidget);
+    expect(
+        find.text('https://developer.apple.com/support/terms/'), findsWidgets);
+    expect(
+        find.byKey(const Key('release_1_1_integration_card')), findsOneWidget);
+    expect(find.byKey(const Key('release_1_1_integration_explanation')),
+        findsOneWidget);
+    expect(
+      find.textContaining('spend point: Add media'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Scan Tool'));
     await tester.pumpAndSettle();

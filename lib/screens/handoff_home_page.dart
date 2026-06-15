@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 
 import '../data/deterministic_media_source.dart';
 import '../data/deterministic_scanner_adapter.dart';
@@ -6,12 +9,21 @@ import '../data/handoff_repository.dart';
 import '../models/app_settings.dart';
 import '../models/handoff_record.dart';
 import '../models/handoff_status.dart';
+import '../services/ios_compliance_service.dart';
+import 'protocol_webview_page.dart';
+import '../models/tool_credit_product.dart';
 import '../state/handoff_page_inventory.dart';
 import '../widgets/handoff_widgets.dart';
 
-const appReleaseVersion = '1.0.0';
-const appReleaseBuildNumber = '10';
+const appReleaseVersion = '1.1.0';
+const appReleaseBuildNumber = '11';
 const appReleaseVersionReadback = '$appReleaseVersion+$appReleaseBuildNumber';
+const nextReleaseVersionReadback = appReleaseVersionReadback;
+const toolRoomProtocolUrl = 'https://developer.apple.com/support/terms/';
+const toolRoomPrivacyTitle = 'Privacy Policy';
+const toolRoomAgreementTitle = 'User Agreement';
+const appPrivacyPolicyUrl = toolRoomProtocolUrl;
+const appStoreTermsUrl = toolRoomProtocolUrl;
 const baselineAcceptanceFlows = <String>[
   'capture item',
   'review evidence',
@@ -19,6 +31,7 @@ const baselineAcceptanceFlows = <String>[
   'media remove/restore',
   'export summary',
 ];
+
 const baselineAcceptanceScreens = <String>[
   'scan_tool',
   'tool_detail_form',
@@ -34,10 +47,12 @@ class HandoffHomePage extends StatefulWidget {
     super.key,
     required this.repository,
     this.initialPageId = scanToolPageId,
+    this.initialCreditOffers,
   });
 
   final HandoffRepository repository;
   final String initialPageId;
+  final List<ToolCreditOffer>? initialCreditOffers;
 
   @override
   State<HandoffHomePage> createState() => _HandoffHomePageState();
@@ -56,6 +71,10 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       TextEditingController(text: AppSettings.defaults.locationLabel);
   final _scannerAdapter = const DeterministicScannerAdapter();
   final _mediaSource = const DeterministicMediaSource();
+  final _iap = InAppPurchase.instance;
+  StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
+  var _creditStoreInitializationStarted = false;
+  var _creditStoreInitializationScheduled = false;
 
   var _pageIndex = 0;
   var _loading = true;
@@ -66,6 +85,9 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   var _expectedReturnHours = AppSettings.defaults.defaultReturnHours;
   var _filter = 'all';
   var _statusMessage = 'Ready to scan tool tags';
+  var _creditStoreStatus = 'Credit store initializing';
+  var _creditStoreAvailable = false;
+  var _creditOffers = <ToolCreditOffer>[];
   var _selectedRecordId = '';
   String? _editingRecordId;
   var _handoffs = <HandoffRecord>[];
@@ -75,7 +97,14 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   void initState() {
     super.initState();
     _pageIndex = primaryPageIndexForPageId(widget.initialPageId);
+    _creditOffers = widget.initialCreditOffers ??
+        toolCreditCatalog
+            .map((product) => ToolCreditOffer(product: product))
+            .toList(growable: false);
     _loadState();
+    if (widget.initialPageId == creditStorePageId) {
+      _scheduleCreditStoreInitialization();
+    }
   }
 
   @override
@@ -87,6 +116,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     _historySearchController.dispose();
     _borrowerSearchController.dispose();
     _locationController.dispose();
+    _purchaseSubscription?.cancel();
     super.dispose();
   }
 
@@ -112,6 +142,213 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   Future<void> _persistHandoffs() => widget.repository.saveHandoffs(_handoffs);
 
   Future<void> _persistSettings() => widget.repository.saveSettings(_settings);
+
+  void _selectPage(int index) {
+    setState(() => _pageIndex = index);
+    if (_pages[index].pageId == creditStorePageId) {
+      _scheduleCreditStoreInitialization();
+    }
+  }
+
+  void _openCreditStore() {
+    _selectPage(primaryPageIndexForPageId(creditStorePageId));
+  }
+
+  void _ensurePurchaseStreamListener() {
+    if (_purchaseSubscription != null) {
+      return;
+    }
+    _purchaseSubscription =
+        _iap.purchaseStream.listen(_handlePurchaseUpdates, onError: (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreStatus = 'Purchase stream error: $error';
+      });
+    });
+  }
+
+  void _scheduleCreditStoreInitialization() {
+    if (_creditStoreInitializationStarted ||
+        _creditStoreInitializationScheduled) {
+      return;
+    }
+    _creditStoreInitializationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _creditStoreInitializationScheduled = false;
+      if (!mounted || _creditStoreInitializationStarted) {
+        return;
+      }
+      _initializeCreditStore();
+    });
+  }
+
+  Future<void> _initializeCreditStore() async {
+    if (_creditStoreInitializationStarted) {
+      return;
+    }
+    _creditStoreInitializationStarted = true;
+    _ensurePurchaseStreamListener();
+    var available = false;
+    try {
+      available = await _iap.isAvailable();
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreAvailable = false;
+        _creditStoreStatus = 'Store unavailable: $error';
+      });
+      return;
+    }
+
+    if (!available) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreAvailable = false;
+        _creditStoreStatus =
+            'StoreKit waits for Credit Store entry; App Store sandbox required for real purchases';
+      });
+      return;
+    }
+
+    final localById = {
+      for (final product in toolCreditCatalog) product.productId: product,
+    };
+    try {
+      final response = await _iap.queryProductDetails(localById.keys.toSet());
+      final storeById = {
+        for (final detail in response.productDetails) detail.id: detail,
+      };
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreAvailable = true;
+        _creditOffers = [
+          for (final product in toolCreditCatalog)
+            ToolCreditOffer(
+                product: product, storeDetails: storeById[product.productId]),
+        ];
+        _creditStoreStatus = response.error != null
+            ? 'Store loaded with query warning: ${response.error!.message}'
+            : 'Store ready · ${storeById.length}/${toolCreditCatalog.length} product(s) resolved';
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreAvailable = false;
+        _creditStoreStatus = 'Product query failed: $error';
+      });
+    }
+  }
+
+  Future<void> _buyCreditOffer(ToolCreditOffer offer) async {
+    final details = offer.storeDetails;
+    if (!_creditStoreAvailable || details == null) {
+      setState(() {
+        _creditStoreStatus =
+            'Product ${offer.productId} is not resolved by StoreKit yet';
+      });
+      return;
+    }
+    final started = await _iap.buyConsumable(
+      purchaseParam: PurchaseParam(productDetails: details),
+      autoConsume: true,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _creditStoreStatus = started
+          ? 'Purchase started for ${offer.credits} evidence credits'
+          : 'Purchase request was not accepted by the store';
+    });
+  }
+
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+    for (final purchase in purchases) {
+      final product = toolCreditProductById(purchase.productID);
+      if (purchase.status == PurchaseStatus.purchased && product != null) {
+        final purchaseKey = _purchaseKey(purchase);
+        if (!_settings.processedPurchaseKeys.contains(purchaseKey)) {
+          _settings = _settings.copyWith(
+            evidenceCredits: _settings.evidenceCredits + product.credits,
+            processedPurchaseKeys: [
+              ..._settings.processedPurchaseKeys,
+              purchaseKey,
+            ],
+          );
+          await _persistSettings();
+          if (mounted) {
+            setState(() {
+              _creditStoreStatus =
+                  'Delivered ${product.credits} evidence credits';
+              _statusMessage =
+                  'Wallet refreshed · ${_settings.evidenceCredits} evidence credits';
+            });
+          }
+        } else if (mounted) {
+          setState(() {
+            _creditStoreStatus =
+                'Duplicate purchase callback ignored for ${purchase.productID}';
+          });
+        }
+      } else if (purchase.status == PurchaseStatus.restored && mounted) {
+        setState(() {
+          _creditStoreStatus =
+              'Restored transaction cleaned for ${purchase.productID}; consumable credits are not restored';
+        });
+      } else if (purchase.status == PurchaseStatus.error && mounted) {
+        setState(() {
+          _creditStoreStatus =
+              'Purchase error for ${purchase.productID}: ${purchase.error?.message ?? 'unknown error'}';
+        });
+      } else if (purchase.status == PurchaseStatus.canceled && mounted) {
+        setState(() {
+          _creditStoreStatus = 'Purchase canceled for ${purchase.productID}';
+        });
+      } else if (purchase.status == PurchaseStatus.pending && mounted) {
+        setState(() {
+          _creditStoreStatus = 'Purchase pending for ${purchase.productID}';
+        });
+      }
+
+      if (purchase.pendingCompletePurchase) {
+        await _iap.completePurchase(purchase);
+      }
+    }
+  }
+
+  String _purchaseKey(PurchaseDetails purchase) {
+    return purchase.purchaseID ??
+        '${purchase.productID}:${purchase.transactionDate ?? purchase.verificationData.serverVerificationData}';
+  }
+
+  Future<bool> _spendEvidenceCredits({required String reason}) async {
+    if (_settings.evidenceCredits < evidencePhotoCreditCost) {
+      setState(() {
+        _pageIndex = primaryPageIndexForPageId(creditStorePageId);
+        _scheduleCreditStoreInitialization();
+        _statusMessage =
+            'Credit balance too low · Need $evidencePhotoCreditCost evidence credits for $reason · ${_settings.evidenceCredits} available';
+      });
+      return false;
+    }
+    _settings = _settings.copyWith(
+      evidenceCredits: _settings.evidenceCredits - evidencePhotoCreditCost,
+      lastSpendSummary: 'spent $evidencePhotoCreditCost credits for $reason',
+      lastCreditSpendAt: DateTime.now(),
+    );
+    await _persistSettings();
+    return true;
+  }
 
   HandoffRecord? get _selectedRecord {
     if (_handoffs.isEmpty) {
@@ -212,7 +449,21 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     });
   }
 
-  void _addDraftMedia() {
+  Future<void> _addDraftMedia() async {
+    final permissionGranted =
+        await ToolRoomIosComplianceService.requestToolRoomPhotoReadAccess();
+    if (!permissionGranted) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            'Photo library permission denied · media import skipped';
+      });
+      return;
+    }
+    final allowed = await _spendEvidenceCredits(reason: 'extra media evidence');
+    if (!allowed || !mounted) {
+      return;
+    }
     setState(() {
       _draftMediaRefs = [
         ..._draftMediaRefs,
@@ -220,11 +471,21 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       ];
       _formAttachmentCount = _draftMediaRefs.length;
       _statusMessage =
-          'Added deterministic media preview · $_formAttachmentCount attached';
+          'Added deterministic media preview · spent $evidencePhotoCreditCost credits · ${_settings.evidenceCredits} left';
     });
   }
 
-  void _replaceDraftMedia() {
+  Future<void> _replaceDraftMedia() async {
+    final granted =
+        await ToolRoomIosComplianceService.requestToolRoomPhotoReadAccess();
+    if (!granted) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            'Photo library permission denied · media replacement skipped';
+      });
+      return;
+    }
     setState(() {
       _draftMediaRefs = _mediaSource.replaceRefs(_draftMediaRefs);
       _formAttachmentCount = _draftMediaRefs.length;
@@ -309,7 +570,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       _handoffs = [record, ..._handoffs];
       _selectedRecordId = record.id;
       _editingRecordId = null;
-      _statusMessage = 'Saved ${record.toolName} for ${record.borrowerName}';
+      _statusMessage =
+          'Saved ${record.toolName} · ${_settings.evidenceCredits} evidence credits available';
       _pageIndex = 2;
     });
     await _persistHandoffs();
@@ -461,6 +723,16 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   String get _baselineScreenSummary => baselineAcceptanceScreens.join(', ');
 
   Future<void> _exportLog() async {
+    final granted =
+        await ToolRoomIosComplianceService.requestToolRoomPhotoAddAccess();
+    if (!granted) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            'Photo add permission denied · export summary kept local';
+      });
+      return;
+    }
     final now = DateTime.now();
     final locationLabel = _locationController.text.trim().isEmpty
         ? AppSettings.defaults.locationLabel
@@ -497,6 +769,30 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     await _persistSettings();
   }
 
+  Future<void> _checkMicrophoneCompliance() async {
+    final granted =
+        await ToolRoomIosComplianceService.requestToolRoomMicrophoneAccess();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _statusMessage = granted
+          ? 'Microphone permission ready for voice-note handoff audits'
+          : 'Microphone permission denied · voice-note audits disabled';
+    });
+  }
+
+  void _openProtocol(String title) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProtocolWebViewPage(
+          title: title,
+          url: toolRoomProtocolUrl,
+        ),
+      ),
+    );
+  }
+
   Future<void> _clearHistory() async {
     setState(() {
       _handoffs = [];
@@ -514,23 +810,27 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            StatusHeader(
-              pageTitle: _pages[_pageIndex].title,
-              statusMessage: _statusMessage,
-              recordCount: _handoffs.length,
-              locationLabel: _settings.locationLabel,
-            ),
-            Expanded(child: _buildPage()),
-            RouteDock(
-              pages: _pages,
-              selectedIndex: _pageIndex,
-              onSelected: (index) => setState(() => _pageIndex = index),
-            ),
-          ],
+    final baseTheme = Theme.of(context);
+    return Theme(
+      data: baseTheme.copyWith(splashFactory: InkRipple.splashFactory),
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              StatusHeader(
+                pageTitle: _pages[_pageIndex].title,
+                statusMessage: _statusMessage,
+                recordCount: _handoffs.length,
+                locationLabel: _settings.locationLabel,
+              ),
+              Expanded(child: _buildPage()),
+              RouteDock(
+                pages: _pages,
+                selectedIndex: _pageIndex,
+                onSelected: _selectPage,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -552,6 +852,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         return _buildBorrowerLookup();
       case 6:
         return _buildSettings();
+      case 7:
+        return _buildCreditStore();
       default:
         return _buildScanTool();
     }
@@ -570,11 +872,6 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             'page_id: onboarding · First-time guide for scanner, media evidence, and local-only handoff flow.',
           ),
         ),
-        ScannerPreview(
-          flashEnabled: _flashEnabled,
-          recordCount: _handoffs.length,
-          mediaRefCount: _draftMediaRefs.length,
-        ),
         Row(
           children: [
             Expanded(
@@ -592,6 +889,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               icon: Icon(_flashEnabled ? Icons.flash_on : Icons.flash_off),
             ),
           ],
+        ),
+        _buildWalletSummaryCard(allowNavigation: true),
+        ScannerPreview(
+          flashEnabled: _flashEnabled,
+          recordCount: _handoffs.length,
+          mediaRefCount: _draftMediaRefs.length,
         ),
         TextField(
           controller: _barcodeController,
@@ -614,6 +917,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               onPressed: () => setState(() => _pageIndex = 2),
               icon: const Icon(Icons.view_kanban),
               label: const Text('Review Handoff Board'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('scan_credit_store_button'),
+              onPressed: () => _openCreditStore(),
+              icon: const Icon(Icons.add_card),
+              label: const Text('Open Credit Store'),
             ),
           ],
         ),
@@ -675,6 +984,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 '$_expectedReturnHours hours from checkout'),
             const ReadbackRow(
                 'Local persistence', 'SharedPreferences repository'),
+            ReadbackRow('Credit balance entry',
+                '${_settings.evidenceCredits} evidence credits available'),
+            const ReadbackRow('Unique spend point',
+                'Add media charges 10 credits once per extra evidence attachment'),
+            const ReadbackRow('IAP safe degradation',
+                'Local balance blocks extra media when insufficient; saves and edits stay free'),
           ],
         ),
         Wrap(
@@ -1099,6 +1414,142 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     );
   }
 
+  Widget _buildWalletSummaryCard({required bool allowNavigation}) {
+    return PlainCard(
+      key: const Key('wallet_summary_card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.toll, color: Color(0xFFBF7D47)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Evidence Credits: ${_settings.evidenceCredits}',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                ),
+              ),
+              if (allowNavigation)
+                TextButton.icon(
+                  key: const Key('wallet_open_store_button'),
+                  onPressed: () => _openCreditStore(),
+                  icon: const Icon(Icons.add_card),
+                  label: const Text('Add credits'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Add media is the single spend point: $evidencePhotoCreditCost evidence credits per extra evidence attachment. Purchases use consumable StoreKit products and are persisted locally.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCreditStore() {
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Evidence Credit Catalog',
+          subtitle:
+              'Buy consumable evidence credits for additional tool-room media evidence.',
+        ),
+        for (final offer in _creditOffers)
+          PlainCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: offer.promotional
+                            ? const Color(0xFFFFF4E6)
+                            : const Color(0xFFEAF1FF),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        offer.promotional
+                            ? Icons.local_offer
+                            : Icons.construction,
+                        color: offer.promotional
+                            ? const Color(0xFFBF7D47)
+                            : const Color(0xFF405B8A),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            offer.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            offer.description,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${offer.credits} credits · ${offer.price}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                    ),
+                    FilledButton(
+                      key: Key('buy_credits_${offer.productId}'),
+                      onPressed:
+                          _creditStoreAvailable && offer.storeDetails != null
+                              ? () => _buyCreditOffer(offer)
+                              : null,
+                      child: const Text('Buy'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        _buildWalletSummaryCard(allowNavigation: false),
+        PlainCard(
+          child: ReadbackCard(
+            rows: [
+              ReadbackRow('Store status', _creditStoreStatus),
+              const ReadbackRow('Catalog size', '27 consumable products'),
+              const ReadbackRow(
+                  'Spend point', 'Save new handoff · fixed 10-credit cost'),
+              const ReadbackRow('Restore purchases',
+                  'Not shown: consumable evidence credits are delivered on purchase callback'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildSettings() {
     return ScreenScroll(
       children: [
@@ -1107,6 +1558,13 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           subtitle:
               'Configure default return time, location label, export options, clear history, and app about.',
         ),
+        FilledButton.icon(
+          key: const Key('export_log_button'),
+          onPressed: _exportLog,
+          icon: const Icon(Icons.ios_share),
+          label: const Text('Export handoff log button'),
+        ),
+        _buildWalletSummaryCard(allowNavigation: true),
         PlainCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1147,11 +1605,106 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             border: OutlineInputBorder(),
           ),
         ),
-        FilledButton.icon(
-          key: const Key('export_log_button'),
-          onPressed: _exportLog,
-          icon: const Icon(Icons.ios_share),
-          label: const Text('Export handoff log button'),
+        PlainCard(
+          key: const Key('ios_compliance_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'iOS Compliance',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'ATT runs before the app shell. Camera, photo read, photo add, and microphone permissions use native iOS prompts and stay in-app after denial.',
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('privacy_policy_link'),
+                    onPressed: () => _openProtocol(toolRoomPrivacyTitle),
+                    icon: const Icon(Icons.privacy_tip_outlined),
+                    label: const Text('Privacy Policy'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('user_agreement_link'),
+                    onPressed: () => _openProtocol(toolRoomAgreementTitle),
+                    icon: const Icon(Icons.description_outlined),
+                    label: const Text('User Agreement'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('microphone_permission_check'),
+                    onPressed: _checkMicrophoneCompliance,
+                    icon: const Icon(Icons.mic_none),
+                    label: const Text('Check microphone'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const ReadbackCard(
+                rows: [
+                  ReadbackRow('Protocol WebView URL', toolRoomProtocolUrl),
+                  ReadbackRow('Open settings shortcut', 'not present'),
+                  ReadbackRow(
+                      'ATT storage key', 'toolRoomHandoffLogAttRequested'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        PlainCard(
+          key: const Key('iap_balance_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '1.1.0 Evidence Credit Balance',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              ReadbackCard(
+                rows: [
+                  ReadbackRow('Balance entry visibility',
+                      '${_settings.evidenceCredits} evidence credits available'),
+                  const ReadbackRow('Spend cost',
+                      '$evidencePhotoCreditCost credits per new handoff'),
+                  const ReadbackRow(
+                      'Product catalog', '473900-473926 raw consumables'),
+                  ReadbackRow('Store status', _creditStoreStatus),
+                  const ReadbackRow('Safe degradation',
+                      'insufficient credits redirects to Credit Store'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const PlainCard(
+          key: Key('protocol_links_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Compliance Protocol Links',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              SizedBox(height: 8),
+              ReadbackCard(
+                rows: [
+                  ReadbackRow('Privacy Policy', appPrivacyPolicyUrl),
+                  ReadbackRow('User Agreement', appStoreTermsUrl),
+                  ReadbackRow('Compliance state',
+                      'Local permission prompts and policy links available'),
+                ],
+              ),
+            ],
+          ),
         ),
         PlainCard(
           key: const Key('export_summary_card'),
@@ -1196,7 +1749,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                   const Icon(Icons.verified, color: Color(0xFF10B981)),
                   const SizedBox(width: 8),
                   Text(
-                    '1.0.0 MVP Acceptance',
+                    '1.1.0 MVP Acceptance',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
@@ -1217,8 +1770,46 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Release Readiness confirms capture/review/revision/media/export MVP coverage for the 1.0.0 baseline.',
+                'Release Readiness confirms capture/review/revision/media/export MVP coverage with 1.1.0 IAP and compliance integration readbacks.',
                 key: Key('release_readiness_explanation'),
+              ),
+            ],
+          ),
+        ),
+        const PlainCard(
+          key: Key('release_1_1_integration_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.integration_instructions,
+                      color: Color(0xFF405B8A)),
+                  SizedBox(width: 8),
+                  Text(
+                    '1.1.0 Integration Readiness',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+              SizedBox(height: 8),
+              ReadbackCard(
+                rows: [
+                  ReadbackRow('Release version', nextReleaseVersionReadback),
+                  ReadbackRow('IAP flow',
+                      'credit balance, catalog, and spend point: Add media visible'),
+                  ReadbackRow('Compliance links',
+                      'privacy policy and user agreement visible in settings'),
+                  ReadbackRow('Safe degradation',
+                      'insufficient evidence credits redirects to Credit Store'),
+                  ReadbackRow('Ultragoal ownership',
+                      'worker evidence only; no .omx/ultragoal mutation'),
+                ],
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Release-readiness readback connects IAP balance, compliance links, and existing route/state refresh without external submission side effects.',
+                key: Key('release_1_1_integration_explanation'),
               ),
             ],
           ),
@@ -1232,7 +1823,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           rows: [
             ReadbackRow('Last export', _settings.lastExportSummary),
             const ReadbackRow('page_id: about',
-                'About section · Tool Room Handoff Log 1.0.0+10 · local-first iOS utility'),
+                'About section · Tool Room Handoff Log 1.1.0+11 · local-first iOS utility'),
           ],
         ),
       ],

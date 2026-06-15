@@ -1,3 +1,5 @@
+import '../services/ios_compliance_service.dart';
+
 class ScannerResult {
   const ScannerResult({required this.barcode, required this.source});
 
@@ -8,7 +10,8 @@ class ScannerResult {
 class DeterministicScannerAdapter {
   const DeterministicScannerAdapter();
 
-  Future<bool> requestCameraPermission() async => true;
+  Future<bool> requestCameraPermission() =>
+      ToolRoomIosComplianceService.requestToolRoomCameraAccess();
 
   Future<ScannerResult> scanNextTag({String fallback = 'TAG-4821'}) async {
     return ScannerResult(

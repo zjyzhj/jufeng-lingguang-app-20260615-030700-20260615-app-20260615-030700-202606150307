@@ -5,6 +5,7 @@ class ToolHandoffTheme {
 
   static ThemeData build() {
     return ThemeData(
+      brightness: Brightness.light,
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xFF405B8A),
         primary: const Color(0xFF405B8A),

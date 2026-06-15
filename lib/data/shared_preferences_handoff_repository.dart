@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_settings.dart';
+import 'media_reference_paths.dart';
 import '../models/handoff_record.dart';
 import 'handoff_repository.dart';
 
@@ -26,9 +27,19 @@ class SharedPreferencesHandoffRepository implements HandoffRepository {
   @override
   Future<void> saveHandoffs(List<HandoffRecord> handoffs) async {
     final preferences = await SharedPreferences.getInstance();
+    final relativeRecords = handoffs
+        .map((record) => record.copyWith(
+              mediaRefs: record.mediaRefs
+                  .map(ToolRoomMediaReferencePaths.normalizeRelativeMediaRef)
+                  .toList(),
+              removedMediaRefs: record.removedMediaRefs
+                  .map(ToolRoomMediaReferencePaths.normalizeRelativeMediaRef)
+                  .toList(),
+            ))
+        .toList();
     await preferences.setString(
       _handoffsKey,
-      jsonEncode(handoffs.map((record) => record.toJson()).toList()),
+      jsonEncode(relativeRecords.map((record) => record.toJson()).toList()),
     );
   }
 
