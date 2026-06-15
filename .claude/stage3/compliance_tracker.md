@@ -15,7 +15,7 @@
 | tracking_usage_description_localized | passed | `ios/Runner/Info.plist` `NSUserTrackingUsageDescription`; `plutil -lint` PASS. |
 | permission_keys_complete | passed | `ios/Runner/Info.plist` contains tracking/camera/photos/photos add/microphone keys; grep PASS. |
 | permission_copy_matches_real_usage | passed | Info.plist strings mention scanner, library evidence import, audit export, voice-note audits; `plutil -lint` PASS. |
-| podfile_macros_configured | passed | `ios/Podfile` has `PERMISSION_CAMERA`, `PERMISSION_MICROPHONE`, `PERMISSION_PHOTOS`, `PERMISSION_PHOTOS_ADD_ONLY`; grep PASS. |
+| podfile_macros_configured | passed | `ios/Podfile` has `PERMISSION_CAMERA`, `PERMISSION_MICROPHONE`, `PERMISSION_PHOTOS`, `PERMISSION_PHOTOS_ADD_ONLY`, `PERMISSION_APP_TRACKING_TRANSPARENCY`; grep PASS. |
 | relative_path_storage_only | passed | `ToolRoomMediaReferencePaths.normalizeRelativeMediaRef` and repository save sanitization; `flutter test` PASS. |
 | runtime_path_rebuild_correct | passed | `ToolRoomMediaReferencePaths.rebuildFullMediaPath` rebuilds under app documents dir; `flutter analyze` PASS. |
 | image_refill_uses_rebuilt_full_path | passed | deterministic preview refs are normalized before Image.memory rendering; no absolute refs persisted; `flutter test` PASS. |

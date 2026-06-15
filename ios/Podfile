@@ -49,6 +49,7 @@ post_install do |installer|
         'PERMISSION_MICROPHONE=1',
         'PERMISSION_PHOTOS=1',
         'PERMISSION_PHOTOS_ADD_ONLY=1',
+        'PERMISSION_APP_TRACKING_TRANSPARENCY=1',
       ]
     end
   end
