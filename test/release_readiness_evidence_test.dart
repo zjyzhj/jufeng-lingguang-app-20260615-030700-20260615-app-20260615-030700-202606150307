@@ -16,7 +16,6 @@ void main() {
     test(
         'fake IAP smoke verifies StoreKit dependency and iOS plugin registrant',
         () {
-      final pubspec = readRepoFile('pubspec.yaml');
       final lockfile = readRepoFile('pubspec.lock');
       final registrant = readRepoFile('ios/Runner/GeneratedPluginRegistrant.m');
 
@@ -27,7 +26,6 @@ void main() {
     });
 
     test('iOS privacy readiness is represented in final verdict', () {
-      final pubspec = readRepoFile('pubspec.yaml');
       final infoPlist = readRepoFile('ios/Runner/Info.plist');
       final verdict = readJsonFile('.claude/package_quality_verdict.json');
       final blockers = (verdict['blockers'] as List<dynamic>).cast<String>();
