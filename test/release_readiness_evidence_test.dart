@@ -16,6 +16,7 @@ void main() {
     test(
         'fake IAP smoke verifies StoreKit dependency and iOS plugin registrant',
         () {
+      final pubspec = readRepoFile('pubspec.yaml');
       final lockfile = readRepoFile('pubspec.lock');
       final registrant = readRepoFile('ios/Runner/GeneratedPluginRegistrant.m');
 
