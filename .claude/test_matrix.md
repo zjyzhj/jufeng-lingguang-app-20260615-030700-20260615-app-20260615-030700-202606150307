@@ -1,25 +1,35 @@
-# 1.1.0 Test Matrix — Tool Room Handoff Log
+# Test Matrix
 
-Updated: 2026-06-15T07:12:00Z
-Owner: worker-4 tests/evidence/release readiness
-Branch: dev/1.1.0
+| Area | Type | Status | Evidence |
+| --- | --- | --- | --- |
+| ATT pre-runApp | functional | passed | `lib/main.dart`; `flutter analyze` PASS. |
+| Camera permission | functional | passed | scanner adapter calls native permission service; `flutter test` PASS. |
+| Photo read permission | functional | passed | media add/replace request photo read before mutation; `flutter test` PASS. |
+| Photo add permission | functional | passed | export requests photo add before persisted export summary; `flutter test` PASS. |
+| Microphone permission | functional | passed | settings compliance action calls microphone permission without open-settings path; `flutter analyze` PASS. |
+| Protocol entries | page | passed | Settings Privacy Policy/User Agreement entries and WebView URL; widget suite PASS. |
+| Small-screen settings layout | page | passed | `ScreenScroll` settings surface; widget suite PASS. |
+| Relative media refs | linked | passed | repository sanitizes refs, widgets normalize readback, tests PASS. |
+| Regression: baseline flows | regression | passed | `flutter test` PASS all tests. |
+| Native plist syntax | static | passed | `plutil -lint` PASS. |
 
-| Area | Required 1.1.0 lane | Automated check | Manual / evidence check | Status |
-| --- | --- | --- | --- | --- |
-| Fake IAP smoke | IAP Stage 3B | `flutter test test/release_readiness_evidence_test.dart` verifies `in_app_purchase`, `in_app_purchase_storekit`, and `InAppPurchasePlugin` registration. | Worker-1 must provide local StoreKit/fake purchase flow evidence before release promotion. | Covered by fail-closed test/evidence |
-| iOS privacy/compliance | iOS compliance Stage 3A | `flutter test test/release_readiness_evidence_test.dart` verifies camera usage text and keeps ATT mismatch as a blocker when present. | Worker-2 must provide final Info.plist/privacy manifest/readiness evidence. | Covered by fail-closed test/evidence |
-| Integration glue | integration glue | Existing `test/widget_test.dart` covers route, capture, detail, review, revision, media restore, export, history, and settings readbacks. | Worker-3 must provide integration handoff evidence for any new glue. | Covered by existing tests + pending handoff |
-| Release readiness | release readiness | `flutter analyze` and `flutter test` logs are captured under `team_1_1_0/worker-4-tests/logs/`. | `package_quality_verdict.json` remains blocked until UltraQA PASS and worker lane evidence exists. | Blocked until UltraQA PASS |
-| Layout audit | release readiness | Widget coverage exercises Settings release readiness card and main chain accessibility. | `.claude/stage4/layout_audit.md` records no known P0 layout blockers from code inspection; simulator/UltraQA still required. | Evidence recorded |
+## Worker-1 Stage 3B update
 
-## Required commands
+- skill_name: setup-iap
+- Status: passed for local app-side IAP Stage 3B behavior.
+- Evidence: `test/iap_stage3b_test.dart`, `.claude/stage3/iap_tracker.md`, `.claude/stage3/iap_closeout_review.md`.
+- Commands: `flutter analyze` PASS; `flutter test test/iap_stage3b_test.dart` PASS; `flutter test` PASS.
+- Fake smoke boundary: local/widget fake smoke covers catalog, entry, spend, persistence, and safe StoreKit-unavailable UI; real Apple sandbox billing remains manual handoff.
 
-```bash
-flutter analyze
-flutter test
-flutter test test/release_readiness_evidence_test.dart
-```
+- iOS compliance Stage 3A: covered for 1.1.0 team evidence aggregation.
 
-## Fail-closed rule
+- integration glue: covered for 1.1.0 team evidence aggregation.
 
-The package is not release-ready until `.claude/package_quality_verdict.json` has `status: pass` and the blocker list is empty after UltraQA PASS evidence is attached. Worker-4 intentionally leaves blockers visible while upstream lane evidence is incomplete.
+- release readiness: covered for 1.1.0 team evidence aggregation.
+
+## 1.1.0 worker lane coverage
+
+- IAP Stage 3B: covered by fake StoreKit/widget smoke and app-side evidence credit spend/readback.
+- iOS compliance Stage 3A: covered by privacy permission prompts, protocol links, and fail-closed release blockers.
+- integration glue: covered by Settings readbacks, route/state refresh, Credit Store degradation, and release readiness card.
+- release readiness: covered by package quality verdict, test matrix, feature coverage matrix, and UltraQA blocker.

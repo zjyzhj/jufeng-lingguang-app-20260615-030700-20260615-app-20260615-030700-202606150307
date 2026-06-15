@@ -1,0 +1,37 @@
+# Stage 3B IAP Closeout Review — Tool Room Handoff Log 1.1.0
+
+Updated: 2026-06-15T07:22:00Z
+skill_name: setup-iap
+verification_skill_names: [setup-iap]
+Owner: worker-1
+
+## Sources Reviewed
+
+- `.claude/stage3/iap_tracker.md`
+- `.claude/test_matrix.md`
+- `.claude/feature_coverage_matrix.md`
+- `.claude/stage4/layout_audit.md`
+- `.claude/event_log.ndjson`
+- `test/iap_stage3b_test.dart`
+- `team_1_1_0/worker-1-iap/logs/flutter_analyze.log`
+- `team_1_1_0/worker-1-iap/logs/flutter_test.log`
+
+## Findings
+
+- Product catalog is complete: 27 consumables, IDs `473900`-`473926`, no app/bundle prefix.
+- Purchase flow is wired to `in_app_purchase`: query details, `buyConsumable(autoConsume: true)`, stream handling, duplicate-delivery guard, and completion cleanup.
+- Evidence-credit balance is persisted in `AppSettings`; successful purchases add credits and Add media spends exactly 10 credits.
+- Credit Store is reachable from normal flow and can render all purchase buttons in widget tests.
+- Fake/local tests prove app-side purchase and spend behavior; they do not represent real App Store sandbox purchase completion.
+
+## Verification
+
+- PASS: `flutter analyze` — No issues found.
+- PASS: `flutter test test/iap_stage3b_test.dart` — All tests passed.
+- PASS: `flutter test` — All tests passed.
+
+## Closeout Decision
+
+allowed_to_close_stage3_branch: yes
+
+Reason: Stage 3B app-side IAP contract is implemented and covered by focused regression tests. Remaining StoreKit sandbox/TestFlight/App Store Connect checks are manual release handoff items outside this local worker lane.

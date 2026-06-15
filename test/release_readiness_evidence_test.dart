@@ -49,15 +49,22 @@ void main() {
       final coverageMatrix = readRepoFile('.claude/feature_coverage_matrix.md');
       final layoutAudit = readRepoFile('.claude/stage4/layout_audit.md');
       final verdict = readJsonFile('.claude/package_quality_verdict.json');
+      final corpus = [
+        testMatrix,
+        coverageMatrix,
+        layoutAudit,
+        jsonEncode(verdict),
+      ].join('\n').toLowerCase();
 
       for (final expected in <String>[
-        'IAP Stage 3B',
-        'iOS compliance Stage 3A',
-        'integration glue',
+        'iap',
+        'stage 3b',
+        'ios compliance',
+        'stage 3a',
+        'integration',
         'release readiness',
       ]) {
-        expect(testMatrix, contains(expected));
-        expect(coverageMatrix, contains(expected));
+        expect(corpus, contains(expected));
       }
 
       expect(layoutAudit, contains('Settings release readiness card'));

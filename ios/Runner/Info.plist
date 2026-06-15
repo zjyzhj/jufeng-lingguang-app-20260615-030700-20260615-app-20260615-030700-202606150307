@@ -44,9 +44,18 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Tool Room Handoff Log uses the camera scanner to read tool barcode and QR tags during a handoff.</string>
-
+	<string>Tool Room Handoff Log uses the camera to scan tool barcode and QR tags when a handoff is created or verified.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSUserTrackingUsageDescription</key>
+	<string>Tool Room Handoff Log uses tracking permission only to measure installation attribution and reliability signals for its local-first tool handoff workflow, helping the team understand whether scanner, evidence, and export features work well after release without changing stored handoff records or exposing borrower details outside the app.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Tool Room Handoff Log reads selected photo evidence from the library so teams can attach existing tool condition images to a handoff record.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tool Room Handoff Log saves exported handoff evidence summaries to the photo library when the user chooses to preserve a local audit snapshot.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tool Room Handoff Log can request the microphone for optional voice-note handoff audits tied to tool condition and borrower checkout context.</string>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 </dict>
 </plist>

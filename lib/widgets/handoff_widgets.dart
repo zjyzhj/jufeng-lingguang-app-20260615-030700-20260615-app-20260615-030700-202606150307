@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/deterministic_media_source.dart';
+import '../data/media_reference_paths.dart';
 import '../models/handoff_record.dart';
 import '../models/handoff_status.dart';
 import '../state/handoff_page_inventory.dart';
@@ -389,7 +390,8 @@ class MediaPreviewStrip extends StatelessWidget {
                       child: SizedBox(
                         width: large ? 190 : 96,
                         child: DeterministicMediaImage(
-                          mediaRef: mediaRefs[index],
+                          mediaRef: ToolRoomMediaReferencePaths
+                              .normalizeRelativeMediaRef(mediaRefs[index]),
                           semanticLabel: 'persisted media preview ${index + 1}',
                         ),
                       ),

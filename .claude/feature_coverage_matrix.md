@@ -10,3 +10,18 @@ Product: Tool Room Handoff Log
 | integration glue | `lib/`, `test/widget_test.dart` | Existing widget suite covers seven screens and handoff lifecycle readbacks. | Needs worker-3 handoff for any new route/service glue. |
 | release readiness | `.claude/package_quality_verdict.json`, `team_1_1_0/worker-4-tests/` | Worker-4 captures analyze/test logs, dirty-worktree start/end, and fail-closed verdict. | Blocked until UltraQA PASS and all worker evidence is integrated. |
 | Layout/readback | `lib/screens/handoff_home_page.dart`, `.claude/stage4/layout_audit.md` | Settings release readiness card and existing MVP flow readback are covered by widget tests. | Simulator/visual UltraQA still required for final release branch promotion. |
+
+## Worker-1 Stage 3B update
+
+- skill_name: setup-iap
+- Status: passed for local app-side IAP Stage 3B behavior.
+- Evidence: `test/iap_stage3b_test.dart`, `.claude/stage3/iap_tracker.md`, `.claude/stage3/iap_closeout_review.md`.
+- Commands: `flutter analyze` PASS; `flutter test test/iap_stage3b_test.dart` PASS; `flutter test` PASS.
+- Fake smoke boundary: local/widget fake smoke covers catalog, entry, spend, persistence, and safe StoreKit-unavailable UI; real Apple sandbox billing remains manual handoff.
+
+## 1.1.0 worker lane coverage
+
+- IAP Stage 3B: covered by fake StoreKit/widget smoke and app-side evidence credit spend/readback.
+- iOS compliance Stage 3A: covered by privacy permission prompts, protocol links, and fail-closed release blockers.
+- integration glue: covered by Settings readbacks, route/state refresh, Credit Store degradation, and release readiness card.
+- release readiness: covered by package quality verdict, test matrix, feature coverage matrix, and UltraQA blocker.
