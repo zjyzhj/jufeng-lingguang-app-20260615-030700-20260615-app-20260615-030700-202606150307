@@ -107,6 +107,64 @@ void main() {
   });
 
   testWidgets(
+      'exports borrower lookup results from settings into summary and history status readback',
+      (tester) async {
+    final now = DateTime(2026, 6, 15, 8);
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'export-ready-handoff',
+          barcode: 'TAG-EXPORTED',
+          toolName: 'Laser level kit',
+          borrowerName: 'Avery Stone',
+          condition: 'good',
+          checkoutAt: now,
+          expectedReturnAt: now.add(const Duration(hours: 8)),
+          attachmentCount: 2,
+          status: HandoffStatus.exportReady,
+          history: const ['export_ready: verified by supervisor'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(ToolHandoffApp(repository: repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Borrower Lookup'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('borrower_search_field')), 'Avery');
+    await tester.pumpAndSettle();
+    expect(find.text('Laser level kit'), findsOneWidget);
+    expect(find.text('1 current checkouts'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export_log_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Exported 1 ready handoff'), findsWidgets);
+
+    final savedSettings = await repository.loadSettings();
+    expect(savedSettings.lastExportSummary,
+        'Exported 1 ready handoff(s) from Tool crib A');
+
+    final savedHandoffs = await repository.loadHandoffs();
+    expect(savedHandoffs.single.status, HandoffStatus.exported);
+    expect(savedHandoffs.single.actualReturnAt, isNotNull);
+    expect(savedHandoffs.single.history.last,
+        'exported: included in settings export');
+
+    await tester.tap(find.text('History Log'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('history_row_export-ready-handoff')),
+        findsOneWidget);
+    expect(find.text('Laser level kit'), findsOneWidget);
+    expect(find.textContaining('Avery Stone · exported · returned'),
+        findsOneWidget);
+  });
+
+  testWidgets(
       'history log shows only completed handoffs grouped by return day with search and refresh',
       (tester) async {
     final repository = MemoryHandoffRepository(
@@ -169,7 +227,7 @@ void main() {
     expect(find.text('Active torque wrench'), findsNothing);
     expect(
       find.textContaining(
-          'Avery Stone · returned 06/14 19:05 · 3 media marker'),
+          'Avery Stone · exported · returned 06/14 19:05 · 3 media marker'),
       findsOneWidget,
     );
     expect(find.byIcon(Icons.photo), findsWidgets);

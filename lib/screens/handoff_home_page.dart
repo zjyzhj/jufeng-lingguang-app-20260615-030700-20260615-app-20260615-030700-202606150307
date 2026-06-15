@@ -772,7 +772,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                   ),
                   title: Text(record.toolName),
                   subtitle: Text(
-                    '${record.borrowerName} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.attachmentCount} media marker',
+                    '${record.borrowerName} · ${record.status.storageKey} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.attachmentCount} media marker',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => setState(() {
