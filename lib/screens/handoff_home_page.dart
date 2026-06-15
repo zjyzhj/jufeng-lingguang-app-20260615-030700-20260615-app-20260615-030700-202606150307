@@ -788,23 +788,27 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       );
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            StatusHeader(
-              pageTitle: _pages[_pageIndex].title,
-              statusMessage: _statusMessage,
-              recordCount: _handoffs.length,
-              locationLabel: _settings.locationLabel,
-            ),
-            Expanded(child: _buildPage()),
-            RouteDock(
-              pages: _pages,
-              selectedIndex: _pageIndex,
-              onSelected: (index) => setState(() => _pageIndex = index),
-            ),
-          ],
+    final baseTheme = Theme.of(context);
+    return Theme(
+      data: baseTheme.copyWith(splashFactory: InkRipple.splashFactory),
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              StatusHeader(
+                pageTitle: _pages[_pageIndex].title,
+                statusMessage: _statusMessage,
+                recordCount: _handoffs.length,
+                locationLabel: _settings.locationLabel,
+              ),
+              Expanded(child: _buildPage()),
+              RouteDock(
+                pages: _pages,
+                selectedIndex: _pageIndex,
+                onSelected: (index) => setState(() => _pageIndex = index),
+              ),
+            ],
+          ),
         ),
       ),
     );

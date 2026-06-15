@@ -1,6 +1,6 @@
 # Stage 3B IAP Tracker — Tool Room Handoff Log 1.1.0
 
-Updated: 2026-06-15T07:22:00Z
+Updated: 2026-06-15T07:27:32Z
 skill_name: setup-iap
 Owner: worker-1
 Branch: dev/1.1.0
@@ -54,3 +54,5 @@ Branch: dev/1.1.0
 
 - No `.storekit` file was present; this is not a Stage 3B blocker for app-side logic but remains useful for later sandbox/simulator purchase validation.
 - Aggregate release gate remains fail-closed until worker lane evidence, UltraQA, and leader-owned release integration complete.
+
+- PASS: `flutter build ios --simulator --no-codesign` → `team_1_1_0/worker-1-iap/logs/flutter_build_ios_simulator.log`.
