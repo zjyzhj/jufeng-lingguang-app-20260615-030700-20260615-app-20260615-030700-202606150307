@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.1.0-worker-4-release-readiness",
+  "product": "Tool Room Handoff Log",
+  "branch": "dev/1.1.0",
+  "status": "blocked",
+  "updated_at": "2026-06-15T07:12:00Z",
+  "owner": "worker-4",
+  "summary": "Fail-closed release-readiness verdict for 1.1.0. Static IAP and compliance smoke coverage exists, but final release is blocked until UltraQA PASS and lane evidence from IAP/compliance/integration is integrated.",
+  "blockers": [
+    "ultraqa_pass_evidence_missing",
+    "worker_lane_evidence_integration_pending",
+    "att_usage_description_missing_if_tracking_runtime_ships"
+  ],
+  "checks": {
+    "fake_iap_static_smoke": "covered_by_test/release_readiness_evidence_test.dart",
+    "ios_camera_usage_description": "present_in_ios/Runner/Info.plist",
+    "att_privacy_scope": "blocked_if_app_tracking_transparency_dependency_ships_without_NSUserTrackingUsageDescription",
+    "test_matrix": ".claude/test_matrix.md",
+    "feature_coverage_matrix": ".claude/feature_coverage_matrix.md",
+    "layout_audit": ".claude/stage4/layout_audit.md"
+  },
+  "release_gate": {
+    "requires_ultraqa_pass": true,
+    "requires_flutter_analyze_pass": true,
+    "requires_flutter_test_pass": true,
+    "requires_dirty_worktree_end_log": true
+  }
+}
