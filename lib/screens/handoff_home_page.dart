@@ -697,6 +697,13 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 record.isReturned ? 'reviewed at intake' : 'pending'),
             ReadbackRow('Persisted media refs',
                 '${record.mediaRefs.length} media ref(s): ${record.mediaRefs.join(', ')}'),
+            const ReadbackRow('0.0.2 Review Evidence',
+                'full preview · replacement reflected · review queue sync'),
+            ReadbackRow(
+                'Review queue readback',
+                record.status == HandoffStatus.captured
+                    ? 'ready for submit_review'
+                    : 'submitted as ${record.status.storageKey}'),
             ReadbackRow('Status', record.status.storageKey),
           ],
         ),

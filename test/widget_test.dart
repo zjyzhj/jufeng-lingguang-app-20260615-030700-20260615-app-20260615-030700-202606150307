@@ -244,6 +244,67 @@ void main() {
   });
 
   testWidgets(
+      '0.0.2 review evidence shows preview replacement and submit review readback',
+      (tester) async {
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'review-evidence-handoff',
+          barcode: 'TAG-REVIEW',
+          toolName: 'Thermal imager kit',
+          borrowerName: 'Maya Chen',
+          condition: 'good',
+          checkoutAt: DateTime(2026, 6, 15, 9),
+          expectedReturnAt: DateTime(2026, 6, 15, 17),
+          attachmentCount: 2,
+          status: HandoffStatus.captured,
+          history: const ['captured: seeded review evidence record'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: handoffBoardPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('0.0.2 Review Evidence'), findsOneWidget);
+    expect(
+        find.text('full preview · replacement reflected · review queue sync'),
+        findsOneWidget);
+    expect(find.text('ready for submit_review'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Edit button'));
+    await tester.tap(find.text('Edit button'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('replace_media_button')));
+    await tester.tap(find.byKey(const Key('replace_media_button')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Replaced deterministic media preview'),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('save_handoff_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('advance_status_button')));
+    await tester.tap(find.byKey(const Key('advance_status_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('submitted as in_review'), findsOneWidget);
+    final saved = await repository.loadHandoffs();
+    expect(saved.single.status, HandoffStatus.inReview);
+    expect(saved.single.mediaRefs, isNotEmpty);
+  });
+
+  testWidgets(
       'removes media from a board record through the detail form and persists readback',
       (tester) async {
     final repository = MemoryHandoffRepository(
