@@ -155,7 +155,7 @@ void main() {
     expect(savedHandoffs.single.status, HandoffStatus.exported);
     expect(savedHandoffs.single.actualReturnAt, isNotNull);
     expect(savedHandoffs.single.history.last,
-        'exported: included in settings export');
+        startsWith('exported: included in 0.0.5 export summary at'));
 
     await tester.tap(find.text('History Log'));
     await tester.pumpAndSettle();
@@ -164,6 +164,106 @@ void main() {
     expect(find.text('Laser level kit'), findsOneWidget);
     expect(find.textContaining('Avery Stone · exported · returned'),
         findsOneWidget);
+  });
+
+  testWidgets(
+      '0.0.5 export summary shows included records, timestamp, and persisted history readback',
+      (tester) async {
+    final now = DateTime(2026, 6, 15, 8);
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'export-laser',
+          barcode: 'TAG-LASER',
+          toolName: 'Laser level kit',
+          borrowerName: 'Avery Stone',
+          condition: 'good',
+          checkoutAt: now,
+          expectedReturnAt: now.add(const Duration(hours: 8)),
+          attachmentCount: 2,
+          status: HandoffStatus.exportReady,
+          history: const ['export_ready: verified by supervisor'],
+        ),
+        HandoffRecord(
+          id: 'export-impact',
+          barcode: 'TAG-IMPACT',
+          toolName: 'Impact driver',
+          borrowerName: 'Jordan Pike',
+          condition: 'fair',
+          checkoutAt: now,
+          expectedReturnAt: now.add(const Duration(hours: 8)),
+          attachmentCount: 1,
+          status: HandoffStatus.exportReady,
+          history: const ['export_ready: staged for export'],
+        ),
+        HandoffRecord(
+          id: 'active-only',
+          barcode: 'TAG-ACTIVE',
+          toolName: 'Active torque wrench',
+          borrowerName: 'Casey Active',
+          condition: 'good',
+          checkoutAt: now,
+          expectedReturnAt: now.add(const Duration(hours: 8)),
+          attachmentCount: 1,
+          status: HandoffStatus.captured,
+          history: const ['captured: not export ready'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: settingsPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('0.0.5 Export Summary'), findsOneWidget);
+    expect(find.text('No records exported yet'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('export_log_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Exported 2 ready handoff'), findsWidgets);
+    expect(find.text('0.0.5 Export Summary'), findsOneWidget);
+    expect(
+        find.text('Laser level kit · TAG-LASER | Impact driver · TAG-IMPACT'),
+        findsOneWidget);
+    expect(find.text('2 handoff(s) included'), findsOneWidget);
+    expect(find.textContaining('Last export timestamp'), findsWidgets);
+    expect(
+      find.text(
+          'Export action persisted to settings and each included handoff history.'),
+      findsOneWidget,
+    );
+
+    final savedSettings = await repository.loadSettings();
+    expect(savedSettings.lastExportSummary,
+        'Exported 2 ready handoff(s) from Tool crib A');
+    expect(savedSettings.lastExportRecordIds,
+        const ['export-laser', 'export-impact']);
+    expect(savedSettings.lastExportedAt, isNotNull);
+
+    final savedHandoffs = await repository.loadHandoffs();
+    expect(
+      savedHandoffs
+          .where((record) => record.id != 'active-only')
+          .every((record) => record.status == HandoffStatus.exported),
+      isTrue,
+    );
+    expect(
+      savedHandoffs.where((record) => record.id != 'active-only').every(
+          (record) => record.history.last
+              .startsWith('exported: included in 0.0.5 export summary at')),
+      isTrue,
+    );
+    expect(
+      savedHandoffs.singleWhere((record) => record.id == 'active-only').status,
+      HandoffStatus.captured,
+    );
   });
 
   testWidgets(

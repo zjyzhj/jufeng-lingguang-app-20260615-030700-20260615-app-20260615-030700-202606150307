@@ -407,18 +407,53 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     });
   }
 
+  List<HandoffRecord> get _lastExportedRecords {
+    final exportedIds = _settings.lastExportRecordIds.toSet();
+    if (exportedIds.isEmpty) {
+      return const [];
+    }
+    return _handoffs
+        .where((record) => exportedIds.contains(record.id))
+        .toList();
+  }
+
+  String get _lastExportRecordSummary {
+    final records = _lastExportedRecords;
+    if (records.isEmpty) {
+      return _settings.lastExportRecordIds.isEmpty
+          ? 'No records exported yet'
+          : _settings.lastExportRecordIds.join(', ');
+    }
+    return records
+        .map((record) => '${record.toolName} · ${record.barcode}')
+        .join(' | ');
+  }
+
+  String get _lastExportTimestampLabel {
+    final exportedAt = _settings.lastExportedAt;
+    return exportedAt == null
+        ? 'No export timestamp yet'
+        : formatDateTime(exportedAt);
+  }
+
   Future<void> _exportLog() async {
-    final exportReadyCount = _handoffs
+    final now = DateTime.now();
+    final locationLabel = _locationController.text.trim().isEmpty
+        ? AppSettings.defaults.locationLabel
+        : _locationController.text.trim();
+    final exportReadyRecords = _handoffs
         .where((record) => record.status == HandoffStatus.exportReady)
-        .length;
+        .toList();
+    final exportReadyIds =
+        exportReadyRecords.map((record) => record.id).toList();
     final exportedRecords = _handoffs
         .map((record) => record.status == HandoffStatus.exportReady
             ? record.copyWith(
                 status: HandoffStatus.exported,
-                actualReturnAt: record.actualReturnAt ?? DateTime.now(),
+                actualReturnAt: record.actualReturnAt ?? now,
                 history: [
                   ...record.history,
-                  'exported: included in settings export'
+                  'exported: included in 0.0.5 export summary at ${formatDateTime(now)}'
                 ],
               )
             : record)
@@ -426,11 +461,11 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     setState(() {
       _handoffs = exportedRecords;
       _settings = _settings.copyWith(
-        locationLabel: _locationController.text.trim().isEmpty
-            ? AppSettings.defaults.locationLabel
-            : _locationController.text.trim(),
+        locationLabel: locationLabel,
         lastExportSummary:
-            'Exported $exportReadyCount ready handoff(s) from ${_settings.locationLabel}',
+            'Exported ${exportReadyRecords.length} ready handoff(s) from $locationLabel',
+        lastExportRecordIds: exportReadyIds,
+        lastExportedAt: now,
       );
       _statusMessage = _settings.lastExportSummary;
     });
@@ -1094,6 +1129,39 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           icon: const Icon(Icons.ios_share),
           label: const Text('Export handoff log button'),
         ),
+        PlainCard(
+          key: const Key('export_summary_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '0.0.5 Export Summary',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+              ),
+              const SizedBox(height: 8),
+              ReadbackCard(
+                rows: [
+                  ReadbackRow(
+                      'Included handoff records', _lastExportRecordSummary),
+                  ReadbackRow('Included count',
+                      '${_settings.lastExportRecordIds.length} handoff(s) included'),
+                  ReadbackRow(
+                      'Last export timestamp', _lastExportTimestampLabel),
+                  ReadbackRow(
+                      'Last export status', _settings.lastExportSummary),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _settings.lastExportRecordIds.isEmpty
+                    ? 'Export summary readback is waiting for export-ready handoffs.'
+                    : 'Export action persisted to settings and each included handoff history.',
+              ),
+            ],
+          ),
+        ),
         OutlinedButton.icon(
           onPressed: _clearHistory,
           icon: const Icon(Icons.delete_sweep),
@@ -1103,7 +1171,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           rows: [
             ReadbackRow('Last export', _settings.lastExportSummary),
             const ReadbackRow('page_id: about',
-                'About section · Tool Room Handoff Log 0.0.1 · local-first iOS utility'),
+                'About section · Tool Room Handoff Log 0.0.5 · local-first iOS utility'),
           ],
         ),
       ],
