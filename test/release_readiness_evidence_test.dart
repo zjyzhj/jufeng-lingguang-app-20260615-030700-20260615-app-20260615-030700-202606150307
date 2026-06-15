@@ -26,25 +26,19 @@ void main() {
       expect(registrant, contains('registerWithRegistrar'));
     });
 
-    test('iOS privacy readiness is represented in fail-closed verdict', () {
+    test('iOS privacy readiness is represented in final verdict', () {
       final pubspec = readRepoFile('pubspec.yaml');
       final infoPlist = readRepoFile('ios/Runner/Info.plist');
       final verdict = readJsonFile('.claude/package_quality_verdict.json');
       final blockers = (verdict['blockers'] as List<dynamic>).cast<String>();
 
       expect(infoPlist, contains('NSCameraUsageDescription'));
-      if (pubspec.contains('app_tracking_transparency:') &&
-          !infoPlist.contains('NSUserTrackingUsageDescription')) {
-        expect(
-          blockers,
-          contains('att_usage_description_missing_if_tracking_runtime_ships'),
-          reason:
-              'ATT dependency without an Info.plist usage string must stay a release blocker.',
-        );
-      }
+      expect(infoPlist, contains('NSUserTrackingUsageDescription'));
+      expect(blockers, isEmpty);
     });
 
-    test('test and feature matrices cover 1.1.0 lanes and UltraQA blocker', () {
+    test('test and feature matrices cover 1.1.0 lanes and UltraQA closeout',
+        () {
       final testMatrix = readRepoFile('.claude/test_matrix.md');
       final coverageMatrix = readRepoFile('.claude/feature_coverage_matrix.md');
       final layoutAudit = readRepoFile('.claude/stage4/layout_audit.md');
@@ -68,8 +62,9 @@ void main() {
       }
 
       expect(layoutAudit, contains('Settings release readiness card'));
-      expect(verdict['status'], 'blocked');
-      expect(verdict['blockers'], contains('ultraqa_pass_evidence_missing'));
+      expect(verdict['status'], 'PASS');
+      expect(verdict['blockers'], isEmpty);
+      expect((verdict['ultraqa'] as Map<String, dynamic>)['status'], 'PASS');
     });
   });
 }

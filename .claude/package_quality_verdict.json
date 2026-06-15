@@ -1,28 +1,42 @@
 {
-  "schema_version": "1.1.0-worker-4-release-readiness",
+  "schema_version": "1.1.0-final-package-quality-verdict.v1",
   "product": "Tool Room Handoff Log",
-  "branch": "dev/1.1.0",
-  "status": "blocked",
-  "updated_at": "2026-06-15T07:12:00Z",
-  "owner": "worker-4",
-  "summary": "Fail-closed release-readiness verdict for 1.1.0. Static IAP and compliance smoke coverage exists, but final release is blocked until UltraQA PASS and lane evidence from IAP/compliance/integration is integrated.",
-  "blockers": [
-    "ultraqa_pass_evidence_missing",
-    "worker_lane_evidence_integration_pending",
-    "att_usage_description_missing_if_tracking_runtime_ships"
-  ],
+  "branch": "release/1.1.0",
+  "status": "PASS",
+  "verdict": "PASS",
+  "updated_at": "2026-06-15T07:53:39Z",
+  "owner": "MainAgent UltraQA closeout",
+  "summary": "1.1.0 release readiness is PASS after UltraQA Cycle 3: IAP Stage 3B, iOS compliance Stage 3A, team evidence, release promotion, flutter analyze/test, and adversarial stale/misleading-success checks are file-backed.",
+  "blockers": [],
+  "ultraqa": {
+    "status": "PASS",
+    "report_ref": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/ultraqa_report.md",
+    "scenario_matrix_ref": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/scenario_matrix.json",
+    "cycles": 3,
+    "command_summary_ref": "/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/logs/command_summary.json"
+  },
   "checks": {
-    "fake_iap_static_smoke": "covered_by_test/release_readiness_evidence_test.dart",
-    "ios_camera_usage_description": "present_in_ios/Runner/Info.plist",
-    "att_privacy_scope": "blocked_if_app_tracking_transparency_dependency_ships_without_NSUserTrackingUsageDescription",
-    "test_matrix": ".claude/test_matrix.md",
-    "feature_coverage_matrix": ".claude/feature_coverage_matrix.md",
-    "layout_audit": ".claude/stage4/layout_audit.md"
+    "flutter_analyze": "PASS",
+    "flutter_test_all": "PASS",
+    "fake_iap_smoke": "PASS",
+    "fake_iap_smoke_rerun": "PASS",
+    "ios_compliance_static": "PASS",
+    "team_1_1_0_terminal": "PASS",
+    "release_1_1_0_promotion": "PASS",
+    "dirty_worktree_end": "PASS",
+    "test_xcode_file_backed": "PASS"
   },
   "release_gate": {
     "requires_ultraqa_pass": true,
+    "ultraqa_pass": true,
     "requires_flutter_analyze_pass": true,
     "requires_flutter_test_pass": true,
     "requires_dirty_worktree_end_log": true
-  }
+  },
+  "manual_handoff": [
+    "App Store Connect product configuration for 473900-473926",
+    "TestFlight/sandbox purchase on Apple account",
+    "real device signing",
+    "App Store submission"
+  ]
 }

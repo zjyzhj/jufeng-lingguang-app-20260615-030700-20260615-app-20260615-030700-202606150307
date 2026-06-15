@@ -33,3 +33,9 @@
 - iOS compliance Stage 3A: covered by privacy permission prompts, protocol links, and fail-closed release blockers.
 - integration glue: covered by Settings readbacks, route/state refresh, Credit Store degradation, and release readiness card.
 - release readiness: covered by package quality verdict, test matrix, feature coverage matrix, and UltraQA blocker.
+
+
+## UltraQA Cycle 3 final PASS
+- Status: PASS after `flutter analyze`, focused IAP smoke + rerun, widget tests, release readiness tests, and full `flutter test` exit 0.
+- Evidence: `/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/ultraqa_report.md` and `/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/scenario_matrix.json`.
+- Fixes applied during UltraQA: ATT Podfile macro, lazy StoreKit Credit Store initialization, restored terminal callback cleanup, restored smoke compile fix.
