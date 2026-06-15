@@ -4,6 +4,7 @@ enum HandoffStatus {
   draft('draft', 'Draft'),
   captured('captured', 'Captured'),
   inReview('in_review', 'In review'),
+  needsRevision('needs_revision', 'Needs revision'),
   reviewed('reviewed', 'Reviewed'),
   exportReady('export_ready', 'Export ready'),
   exported('exported', 'Exported');
@@ -22,11 +23,21 @@ enum HandoffStatus {
 
 extension HandoffStatusFlow on HandoffStatus {
   HandoffStatus get next {
-    final index = HandoffStatus.values.indexOf(this);
-    if (index >= HandoffStatus.values.length - 1) {
-      return HandoffStatus.exported;
+    switch (this) {
+      case HandoffStatus.draft:
+        return HandoffStatus.captured;
+      case HandoffStatus.captured:
+        return HandoffStatus.inReview;
+      case HandoffStatus.inReview:
+        return HandoffStatus.reviewed;
+      case HandoffStatus.needsRevision:
+        return HandoffStatus.reviewed;
+      case HandoffStatus.reviewed:
+        return HandoffStatus.exportReady;
+      case HandoffStatus.exportReady:
+      case HandoffStatus.exported:
+        return HandoffStatus.exported;
     }
-    return HandoffStatus.values[index + 1];
   }
 
   Color get color {
@@ -37,6 +48,8 @@ extension HandoffStatusFlow on HandoffStatus {
         return const Color(0xFF405B8A);
       case HandoffStatus.inReview:
         return const Color(0xFFBF7D47);
+      case HandoffStatus.needsRevision:
+        return const Color(0xFFDC2626);
       case HandoffStatus.reviewed:
         return const Color(0xFF10B981);
       case HandoffStatus.exportReady:

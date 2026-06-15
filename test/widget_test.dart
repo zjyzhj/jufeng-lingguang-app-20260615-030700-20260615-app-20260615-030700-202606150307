@@ -305,6 +305,82 @@ void main() {
   });
 
   testWidgets(
+      '0.0.3 resolve revision flags needs-revision reason and marks reviewed with history readback',
+      (tester) async {
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'revision-handoff',
+          barcode: 'TAG-REVISION',
+          toolName: 'Borescope camera',
+          borrowerName: 'Jordan Pike',
+          condition: 'fair',
+          checkoutAt: DateTime(2026, 6, 15, 9),
+          expectedReturnAt: DateTime(2026, 6, 15, 17),
+          attachmentCount: 2,
+          status: HandoffStatus.inReview,
+          history: const ['in_review: awaiting supervisor decision'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: handoffBoardPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('0.0.3 Revision state'), findsOneWidget);
+    expect(find.text('in_review'), findsWidgets);
+
+    await tester.ensureVisible(find.byKey(const Key('flag_revision_button')));
+    await tester.tap(find.byKey(const Key('flag_revision_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('needs-revision state visible'), findsOneWidget);
+    expect(
+      find.text('Needs revision: confirm return condition and media proof'),
+      findsWidgets,
+    );
+    var saved = await repository.loadHandoffs();
+    expect(saved.single.status, HandoffStatus.needsRevision);
+    expect(saved.single.revisionReason,
+        'Needs revision: confirm return condition and media proof');
+    expect(saved.single.history.last,
+        'needs_revision: Needs revision: confirm return condition and media proof');
+
+    await tester.ensureVisible(find.byKey(const Key('mark_reviewed_button')));
+    await tester.tap(find.byKey(const Key('mark_reviewed_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('reviewed after revision'), findsWidgets);
+    saved = await repository.loadHandoffs();
+    expect(saved.single.status, HandoffStatus.reviewed);
+    expect(saved.single.actualReturnAt, isNotNull);
+    expect(saved.single.history.last,
+        'mark_reviewed: revision resolved and read back in history');
+
+    await tester.tap(find.text('History Log'));
+    await tester.pumpAndSettle();
+    expect(
+        find.byKey(const Key('history_row_revision-handoff')), findsOneWidget);
+    expect(find.text('Borescope camera'), findsOneWidget);
+    expect(find.textContaining('Jordan Pike · reviewed · returned'),
+        findsOneWidget);
+    expect(
+      find.textContaining(
+          'Needs revision: confirm return condition and media proof'),
+      findsWidgets,
+    );
+  });
+
+  testWidgets(
       'removes media from a board record through the detail form and persists readback',
       (tester) async {
     final repository = MemoryHandoffRepository(

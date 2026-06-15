@@ -12,6 +12,7 @@ class HandoffRecord {
     this.actualReturnAt,
     int attachmentCount = 0,
     List<String>? mediaRefs,
+    this.revisionReason,
     required this.status,
     required this.history,
   })  : mediaRefs = mediaRefs ??
@@ -31,6 +32,7 @@ class HandoffRecord {
   final DateTime? actualReturnAt;
   final int attachmentCount;
   final List<String> mediaRefs;
+  final String? revisionReason;
   final HandoffStatus status;
   final List<String> history;
 
@@ -53,6 +55,8 @@ class HandoffRecord {
     DateTime? actualReturnAt,
     int? attachmentCount,
     List<String>? mediaRefs,
+    String? revisionReason,
+    bool clearRevisionReason = false,
     HandoffStatus? status,
     List<String>? history,
   }) {
@@ -68,6 +72,8 @@ class HandoffRecord {
       attachmentCount:
           attachmentCount ?? mediaRefs?.length ?? this.attachmentCount,
       mediaRefs: mediaRefs ?? this.mediaRefs,
+      revisionReason:
+          clearRevisionReason ? null : revisionReason ?? this.revisionReason,
       status: status ?? this.status,
       history: history ?? this.history,
     );
@@ -84,6 +90,7 @@ class HandoffRecord {
         'actualReturnAt': actualReturnAt?.toIso8601String(),
         'attachmentCount': attachmentCount,
         'mediaRefs': mediaRefs,
+        'revisionReason': revisionReason,
         'status': status.storageKey,
         'history': history,
       };
@@ -105,6 +112,7 @@ class HandoffRecord {
       mediaRefs: (json['mediaRefs'] as List<dynamic>?)
           ?.map((value) => value.toString())
           .toList(),
+      revisionReason: json['revisionReason'] as String?,
       status: HandoffStatus.fromStorage(json['status'] as String),
       history: List<String>.from(json['history'] as List<dynamic>? ?? const []),
     );

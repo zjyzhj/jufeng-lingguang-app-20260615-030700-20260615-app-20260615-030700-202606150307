@@ -320,6 +320,41 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     await _persistHandoffs();
   }
 
+  Future<void> _flagRevision(HandoffRecord record) async {
+    const reason = 'Needs revision: confirm return condition and media proof';
+    final updated = record.copyWith(
+      status: HandoffStatus.needsRevision,
+      revisionReason: reason,
+      history: [...record.history, 'needs_revision: $reason'],
+    );
+    _replaceRecord(updated, 'Needs revision · $reason');
+    await _persistHandoffs();
+  }
+
+  Future<void> _markReviewed(HandoffRecord record) async {
+    final updated = record.copyWith(
+      status: HandoffStatus.reviewed,
+      actualReturnAt: DateTime.now(),
+      history: [
+        ...record.history,
+        'mark_reviewed: revision resolved and read back in history',
+      ],
+    );
+    _replaceRecord(updated, '${record.toolName} reviewed after revision');
+    await _persistHandoffs();
+  }
+
+  String _revisionStateReadback(HandoffRecord record) {
+    if (record.status == HandoffStatus.needsRevision) {
+      return 'needs-revision state visible';
+    }
+    if (record.revisionReason != null &&
+        record.status == HandoffStatus.reviewed) {
+      return 'reviewed after revision';
+    }
+    return 'no revision flagged';
+  }
+
   void _replaceRecord(HandoffRecord updated, String message) {
     setState(() {
       _handoffs = _handoffs
@@ -704,6 +739,11 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 record.status == HandoffStatus.captured
                     ? 'ready for submit_review'
                     : 'submitted as ${record.status.storageKey}'),
+            ReadbackRow('0.0.3 Revision state', _revisionStateReadback(record)),
+            ReadbackRow(
+              'Revision reason',
+              record.revisionReason ?? 'no revision reason flagged',
+            ),
             ReadbackRow('Status', record.status.storageKey),
           ],
         ),
@@ -736,6 +776,18 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               onPressed: () => _markReturned(record),
               icon: const Icon(Icons.assignment_turned_in),
               label: const Text('Mark returned button'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('flag_revision_button'),
+              onPressed: () => _flagRevision(record),
+              icon: const Icon(Icons.report_problem_outlined),
+              label: const Text('Flag revision'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('mark_reviewed_button'),
+              onPressed: () => _markReviewed(record),
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Mark reviewed'),
             ),
             FilledButton.icon(
               key: const Key('advance_status_button'),
@@ -836,7 +888,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                   ),
                   title: Text(record.toolName),
                   subtitle: Text(
-                    '${record.borrowerName} · ${record.status.storageKey} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.mediaRefs.length} persisted media ref(s)',
+                    '${record.borrowerName} · ${record.status.storageKey} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.mediaRefs.length} persisted media ref(s)'
+                    '${record.revisionReason == null ? '' : ' · ${record.revisionReason}'}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => setState(() {

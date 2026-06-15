@@ -482,6 +482,15 @@ class HandoffCardView extends StatelessWidget {
                             label: Text(
                                 'due ${formatDateTime(record.expectedReturnAt)}')),
                         Chip(label: Text('${record.mediaRefs.length} media')),
+                        if (record.status == HandoffStatus.needsRevision)
+                          const Chip(label: Text('needs-revision')),
+                        if (record.revisionReason != null)
+                          Chip(
+                            label: Text(
+                              record.revisionReason!,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                       ],
                     ),
                   ],
