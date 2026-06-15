@@ -39,14 +39,16 @@ Branch: dev/1.1.0
 
 - Code: `lib/models/tool_credit_product.dart`, `lib/models/app_settings.dart`, `lib/screens/handoff_home_page.dart`, `lib/main.dart`.
 - Tests: `test/iap_stage3b_test.dart`, `test/widget_test.dart`.
-- Logs: `../team_1_1_0/worker-1-iap/logs/flutter_analyze.log`, `../team_1_1_0/worker-1-iap/logs/flutter_test.log`.
+- Logs: `../team_1_1_0/worker-1-iap/logs/final2_flutter_analyze.log`, `../team_1_1_0/worker-1-iap/logs/final2_flutter_test.log`.
 - Fake smoke vs StoreKit: `flutter test test/iap_stage3b_test.dart` is app-side fake/local smoke; real Apple sandbox purchase validation is not performed in this worker lane.
 
 ## Verification Evidence
 
 - PASS: `flutter analyze` → No issues found.
-- PASS: `flutter test test/iap_stage3b_test.dart` → All tests passed.
-- PASS: `flutter test` → All tests passed.
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter test test/iap_stage3b_test.dart` → All tests passed, including fake StoreKit purchase delivery and completion.
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter test` → All tests passed.
+
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter build ios --simulator --debug --no-codesign` → Built `build/ios/iphonesimulator/Runner.app`.
 
 ## Open Release Notes
 

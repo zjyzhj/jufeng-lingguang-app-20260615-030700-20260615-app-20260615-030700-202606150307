@@ -13,8 +13,8 @@ Owner: worker-1
 - `.claude/stage4/layout_audit.md`
 - `.claude/event_log.ndjson`
 - `test/iap_stage3b_test.dart`
-- `team_1_1_0/worker-1-iap/logs/flutter_analyze.log`
-- `team_1_1_0/worker-1-iap/logs/flutter_test.log`
+- `team_1_1_0/worker-1-iap/logs/final2_flutter_analyze.log`
+- `team_1_1_0/worker-1-iap/logs/final2_flutter_test.log`
 
 ## Findings
 
@@ -27,8 +27,10 @@ Owner: worker-1
 ## Verification
 
 - PASS: `flutter analyze` — No issues found.
-- PASS: `flutter test test/iap_stage3b_test.dart` — All tests passed.
-- PASS: `flutter test` — All tests passed.
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter test test/iap_stage3b_test.dart` — All tests passed, including fake StoreKit purchase delivery and completion.
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter test` — All tests passed.
+
+- PASS: `TMPDIR=/Volumes/zjySD/flutter_tmp_worker1 flutter build ios --simulator --debug --no-codesign` — Built `build/ios/iphonesimulator/Runner.app`.
 
 ## Closeout Decision
 
