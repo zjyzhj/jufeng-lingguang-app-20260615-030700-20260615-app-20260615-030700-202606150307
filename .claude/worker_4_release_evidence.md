@@ -32,3 +32,13 @@ Scope: tests/evidence/release readiness
 
 - Start dirty state was captured in `team_1_1_0/worker-4-tests/dirty_worktree_start.log` before worker-4 edits.
 - Worker-4 commit intentionally stages only worker-4-owned test/evidence files and does not claim ownership of shared implementation edits.
+
+## Reverify after lane integration — 20260615T072225Z
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `flutter test test/release_readiness_evidence_test.dart` | PASS | `team_1_1_0/worker-4-tests/logs/flutter_test_release_readiness_reverify_20260615T072225Z.log` |
+| `flutter analyze` | PASS | `team_1_1_0/worker-4-tests/logs/flutter_analyze_reverify_after_worker4_fix_20260615T072225Z.log` |
+| `flutter test` | PASS | `team_1_1_0/worker-4-tests/logs/flutter_test_full_reverify_after_worker4_fix_20260615T072225Z.log` |
+
+Worker-4 follow-up: readiness evidence test now validates the combined lane evidence corpus because Worker-1/2/3 updates may rewrite matrix sections while preserving the release evidence contract.
