@@ -1,0 +1,769 @@
+import 'package:flutter/material.dart';
+
+import '../data/handoff_repository.dart';
+import '../models/app_settings.dart';
+import '../models/handoff_record.dart';
+import '../models/handoff_status.dart';
+import '../state/handoff_page_inventory.dart';
+import '../widgets/handoff_widgets.dart';
+
+class HandoffHomePage extends StatefulWidget {
+  const HandoffHomePage({
+    super.key,
+    required this.repository,
+    this.initialPageId = scanToolPageId,
+  });
+
+  final HandoffRepository repository;
+  final String initialPageId;
+
+  @override
+  State<HandoffHomePage> createState() => _HandoffHomePageState();
+}
+
+class _HandoffHomePageState extends State<HandoffHomePage> {
+  static final _pages = primaryHandoffPages;
+
+  final _barcodeController = TextEditingController(text: 'TAG-4821');
+  final _toolController = TextEditingController(text: 'Torque wrench 20Nm');
+  final _borrowerController = TextEditingController(text: 'Maya Chen');
+  final _boardSearchController = TextEditingController();
+  final _historySearchController = TextEditingController();
+  final _borrowerSearchController = TextEditingController(text: 'Maya Chen');
+  final _locationController =
+      TextEditingController(text: AppSettings.defaults.locationLabel);
+
+  var _pageIndex = 0;
+  var _loading = true;
+  var _flashEnabled = false;
+  var _condition = 'good';
+  var _formAttachmentCount = 1;
+  var _filter = 'all';
+  var _statusMessage = 'Ready to scan tool tags';
+  var _selectedRecordId = '';
+  var _handoffs = <HandoffRecord>[];
+  var _settings = AppSettings.defaults;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageIndex = primaryPageIndexForPageId(widget.initialPageId);
+    _loadState();
+  }
+
+  @override
+  void dispose() {
+    _barcodeController.dispose();
+    _toolController.dispose();
+    _borrowerController.dispose();
+    _boardSearchController.dispose();
+    _historySearchController.dispose();
+    _borrowerSearchController.dispose();
+    _locationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadState() async {
+    final handoffs = await widget.repository.loadHandoffs();
+    final settings = await widget.repository.loadSettings();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _handoffs = handoffs;
+      _settings = settings;
+      _locationController.text = settings.locationLabel;
+      _selectedRecordId = handoffs.isEmpty ? '' : handoffs.first.id;
+      _loading = false;
+      _statusMessage = handoffs.isEmpty
+          ? 'Empty dock: create the first handoff'
+          : 'Restored ${handoffs.length} saved handoff(s)';
+    });
+  }
+
+  Future<void> _persistHandoffs() => widget.repository.saveHandoffs(_handoffs);
+
+  Future<void> _persistSettings() => widget.repository.saveSettings(_settings);
+
+  HandoffRecord? get _selectedRecord {
+    if (_handoffs.isEmpty) {
+      return null;
+    }
+    return _handoffs.firstWhere(
+      (record) => record.id == _selectedRecordId,
+      orElse: () => _handoffs.first,
+    );
+  }
+
+  List<HandoffRecord> get _filteredBoardRecords {
+    final query = _boardSearchController.text.trim().toLowerCase();
+    return _handoffs.where((record) {
+      final matchesQuery = query.isEmpty ||
+          record.toolName.toLowerCase().contains(query) ||
+          record.borrowerName.toLowerCase().contains(query) ||
+          record.barcode.toLowerCase().contains(query);
+      final matchesFilter = _filter == 'all' ||
+          (_filter == 'overdue' && record.isOverdue) ||
+          (_filter == 'returned' && record.isReturned);
+      return matchesQuery && matchesFilter;
+    }).toList();
+  }
+
+  Future<void> _captureTag() async {
+    setState(() {
+      _barcodeController.text =
+          'TAG-${DateTime.now().millisecondsSinceEpoch % 9000 + 1000}';
+      _statusMessage = 'Draft captured for ${_barcodeController.text}';
+      _pageIndex = 1;
+    });
+  }
+
+  Future<void> _saveHandoff() async {
+    final now = DateTime.now();
+    final record = HandoffRecord(
+      id: 'handoff-${now.microsecondsSinceEpoch}',
+      barcode: _barcodeController.text.trim().isEmpty
+          ? 'MANUAL-${now.millisecondsSinceEpoch % 1000}'
+          : _barcodeController.text.trim(),
+      toolName: _toolController.text.trim().isEmpty
+          ? 'Unlabeled shop tool'
+          : _toolController.text.trim(),
+      borrowerName: _borrowerController.text.trim().isEmpty
+          ? 'Unassigned borrower'
+          : _borrowerController.text.trim(),
+      condition: _condition,
+      checkoutAt: now,
+      expectedReturnAt: now.add(Duration(hours: _settings.defaultReturnHours)),
+      attachmentCount: _formAttachmentCount,
+      status: HandoffStatus.captured,
+      history: [
+        'draft: barcode read ${_barcodeController.text.trim()}',
+        'captured: saved with $_formAttachmentCount media attachment(s)',
+      ],
+    );
+    setState(() {
+      _handoffs = [record, ..._handoffs];
+      _selectedRecordId = record.id;
+      _statusMessage = 'Saved ${record.toolName} for ${record.borrowerName}';
+      _pageIndex = 2;
+    });
+    await _persistHandoffs();
+  }
+
+  Future<void> _advanceStatus(HandoffRecord record) async {
+    final nextStatus = record.status.next;
+    final updated = record.copyWith(
+      status: nextStatus,
+      actualReturnAt:
+          nextStatus == HandoffStatus.exported ? DateTime.now() : null,
+      history: [
+        ...record.history,
+        '${nextStatus.storageKey}: moved to ${nextStatus.label}',
+      ],
+    );
+    _replaceRecord(updated, 'Status flow now ${nextStatus.storageKey}');
+    await _persistHandoffs();
+  }
+
+  Future<void> _markReturned(HandoffRecord record) async {
+    final updated = record.copyWith(
+      status: HandoffStatus.reviewed,
+      actualReturnAt: DateTime.now(),
+      history: [...record.history, 'reviewed: borrower returned the tool'],
+    );
+    _replaceRecord(updated, '${record.toolName} marked returned');
+    await _persistHandoffs();
+  }
+
+  void _replaceRecord(HandoffRecord updated, String message) {
+    setState(() {
+      _handoffs = _handoffs
+          .map((record) => record.id == updated.id ? updated : record)
+          .toList();
+      _selectedRecordId = updated.id;
+      _statusMessage = message;
+    });
+  }
+
+  Future<void> _exportLog() async {
+    final exportReadyCount = _handoffs
+        .where((record) => record.status == HandoffStatus.exportReady)
+        .length;
+    final exportedRecords = _handoffs
+        .map((record) => record.status == HandoffStatus.exportReady
+            ? record.copyWith(
+                status: HandoffStatus.exported,
+                actualReturnAt: record.actualReturnAt ?? DateTime.now(),
+                history: [
+                  ...record.history,
+                  'exported: included in settings export'
+                ],
+              )
+            : record)
+        .toList();
+    setState(() {
+      _handoffs = exportedRecords;
+      _settings = _settings.copyWith(
+        locationLabel: _locationController.text.trim().isEmpty
+            ? AppSettings.defaults.locationLabel
+            : _locationController.text.trim(),
+        lastExportSummary:
+            'Exported $exportReadyCount ready handoff(s) from ${_settings.locationLabel}',
+      );
+      _statusMessage = _settings.lastExportSummary;
+    });
+    await _persistHandoffs();
+    await _persistSettings();
+  }
+
+  Future<void> _clearHistory() async {
+    setState(() {
+      _handoffs = [];
+      _selectedRecordId = '';
+      _statusMessage = 'Local handoff history cleared';
+    });
+    await _persistHandoffs();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            StatusHeader(
+              pageTitle: _pages[_pageIndex].title,
+              statusMessage: _statusMessage,
+              recordCount: _handoffs.length,
+              locationLabel: _settings.locationLabel,
+            ),
+            Expanded(child: _buildPage()),
+            RouteDock(
+              pages: _pages,
+              selectedIndex: _pageIndex,
+              onSelected: (index) => setState(() => _pageIndex = index),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPage() {
+    switch (_pageIndex) {
+      case 0:
+        return _buildScanTool();
+      case 1:
+        return _buildToolDetailForm();
+      case 2:
+        return _buildHandoffBoard();
+      case 3:
+        return _buildHandoffDetail();
+      case 4:
+        return _buildHistoryLog();
+      case 5:
+        return _buildBorrowerLookup();
+      case 6:
+        return _buildSettings();
+      default:
+        return _buildScanTool();
+    }
+  }
+
+  Widget _buildScanTool() {
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Scan Tool',
+          subtitle:
+              'Camera-first entry with reticle, flash, manual fallback, and session counter.',
+        ),
+        const PlainCard(
+          child: Text(
+            'page_id: onboarding · First-time guide for scanner, media evidence, and local-only handoff flow.',
+          ),
+        ),
+        CameraPlaceholder(
+          flashEnabled: _flashEnabled,
+          recordCount: _handoffs.length,
+          attachmentCount: _formAttachmentCount,
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('capture_tag_button'),
+                onPressed: _captureTag,
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Capture TAG-4821'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filledTonal(
+              tooltip: 'Flash toggle',
+              onPressed: () => setState(() => _flashEnabled = !_flashEnabled),
+              icon: Icon(_flashEnabled ? Icons.flash_on : Icons.flash_off),
+            ),
+          ],
+        ),
+        TextField(
+          controller: _barcodeController,
+          decoration: const InputDecoration(
+            labelText: 'Manual entry fallback',
+            prefixIcon: Icon(Icons.keyboard),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _pageIndex = 1),
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Open Tool Detail Form'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => setState(() => _pageIndex = 2),
+              icon: const Icon(Icons.view_kanban),
+              label: const Text('Review Handoff Board'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildToolDetailForm() {
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Tool Detail Form',
+          subtitle:
+              'Record condition, borrower, expected return, and photo evidence immediately after scan.',
+        ),
+        TextField(
+          controller: _barcodeController,
+          decoration: const InputDecoration(
+            labelText: 'Barcode value display',
+            prefixIcon: Icon(Icons.tag),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        TextField(
+          key: const Key('tool_name_field'),
+          controller: _toolController,
+          decoration: const InputDecoration(
+            labelText: 'Tool name field',
+            prefixIcon: Icon(Icons.handyman),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        DropdownButtonFormField<String>(
+          value: _condition,
+          decoration: const InputDecoration(
+            labelText: 'Condition picker',
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'good', child: Text('good')),
+            DropdownMenuItem(value: 'fair', child: Text('fair')),
+            DropdownMenuItem(
+                value: 'needs repair', child: Text('needs repair')),
+          ],
+          onChanged: (value) => setState(() => _condition = value ?? 'good'),
+        ),
+        TextField(
+          key: const Key('borrower_name_field'),
+          controller: _borrowerController,
+          decoration: const InputDecoration(
+            labelText: 'Borrower name field',
+            prefixIcon: Icon(Icons.person),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        ReadbackCard(
+          rows: [
+            ReadbackRow('Expected return time picker',
+                '${_settings.defaultReturnHours} hours from checkout'),
+            const ReadbackRow(
+                'Local persistence', 'SharedPreferences repository'),
+          ],
+        ),
+        MediaPlaceholder(
+          title: 'Photo attachment thumbnail',
+          attachmentCount: _formAttachmentCount,
+          large: false,
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const Key('add_media_button'),
+                onPressed: () => setState(() => _formAttachmentCount++),
+                icon: const Icon(Icons.add_photo_alternate),
+                label: Text('Add media ($_formAttachmentCount)'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('save_handoff_button'),
+                onPressed: _saveHandoff,
+                icon: const Icon(Icons.save),
+                label: const Text('Save handoff'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHandoffBoard() {
+    final records = _filteredBoardRecords;
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Handoff Board',
+          subtitle:
+              'Search and filter all current and recent tool handoffs as photo-first cards.',
+        ),
+        TextField(
+          key: const Key('board_search_field'),
+          controller: _boardSearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Search bar',
+            prefixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilterChipButton(
+                label: 'all',
+                selected: _filter == 'all',
+                onTap: () => setState(() => _filter = 'all')),
+            FilterChipButton(
+                label: 'overdue',
+                selected: _filter == 'overdue',
+                onTap: () => setState(() => _filter = 'overdue')),
+            FilterChipButton(
+                label: 'returned',
+                selected: _filter == 'returned',
+                onTap: () => setState(() => _filter = 'returned')),
+          ],
+        ),
+        if (records.isEmpty)
+          EmptyState(
+            title: 'No matching handoffs yet',
+            actionLabel: 'Create a handoff',
+            onPressed: () => setState(() => _pageIndex = 1),
+          )
+        else
+          ...records.map(
+            (record) => HandoffCardView(
+              record: record,
+              onOpen: () {
+                setState(() {
+                  _selectedRecordId = record.id;
+                  _pageIndex = 3;
+                });
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildHandoffDetail() {
+    final record = _selectedRecord;
+    if (record == null) {
+      return ScreenScroll(
+        children: [
+          const SectionTitle(
+            title: 'Handoff Detail',
+            subtitle: 'Full readback appears after the first handoff is saved.',
+          ),
+          EmptyState(
+            title: 'No handoff selected',
+            actionLabel: 'Go to Tool Detail Form',
+            onPressed: () => setState(() => _pageIndex = 1),
+          ),
+        ],
+      );
+    }
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Handoff Detail',
+          subtitle:
+              'Large photo, checkout metadata, return state, edit path, and history timeline.',
+        ),
+        MediaPlaceholder(
+          title: 'Large tool photo placeholder',
+          attachmentCount: record.attachmentCount,
+          large: true,
+        ),
+        ReadbackCard(
+          rows: [
+            ReadbackRow('Barcode value', record.barcode),
+            ReadbackRow('Tool', record.toolName),
+            ReadbackRow('Borrower name', record.borrowerName),
+            ReadbackRow('Checkout time', formatDateTime(record.checkoutAt)),
+            ReadbackRow(
+                'Expected return', formatDateTime(record.expectedReturnAt)),
+            ReadbackRow(
+                'Actual return',
+                record.actualReturnAt == null
+                    ? 'not returned'
+                    : formatDateTime(record.actualReturnAt!)),
+            ReadbackRow('Condition at checkout', record.condition),
+            ReadbackRow('Return condition',
+                record.isReturned ? 'reviewed at intake' : 'pending'),
+            ReadbackRow('Attachment count',
+                '${record.attachmentCount} media placeholder(s)'),
+            ReadbackRow('Status', record.status.storageKey),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () {
+                _barcodeController.text = record.barcode;
+                _toolController.text = record.toolName;
+                _borrowerController.text = record.borrowerName;
+                _condition = record.condition;
+                setState(() => _pageIndex = 1);
+              },
+              icon: const Icon(Icons.edit),
+              label: const Text('Edit button'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('mark_returned_button'),
+              onPressed: () => _markReturned(record),
+              icon: const Icon(Icons.assignment_turned_in),
+              label: const Text('Mark returned button'),
+            ),
+            FilledButton.icon(
+              key: const Key('advance_status_button'),
+              onPressed: () => _advanceStatus(record),
+              icon: const Icon(Icons.trending_flat),
+              label: Text('Advance to ${record.status.next.storageKey}'),
+            ),
+          ],
+        ),
+        Timeline(history: record.history),
+      ],
+    );
+  }
+
+  Widget _buildHistoryLog() {
+    final query = _historySearchController.text.trim().toLowerCase();
+    final records = _handoffs.where((record) {
+      return query.isEmpty ||
+          record.toolName.toLowerCase().contains(query) ||
+          record.borrowerName.toLowerCase().contains(query);
+    }).toList();
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'History Log',
+          subtitle:
+              'Chronological day-grouped rows with search, thumbnails, and return status icons.',
+        ),
+        TextField(
+          controller: _historySearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Quick search bar',
+            prefixIcon: Icon(Icons.search),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const LinearProgressIndicator(value: 1, minHeight: 4),
+        Text('Pull-to-refresh indicator · ${records.length} row(s)',
+            style: Theme.of(context).textTheme.labelMedium),
+        if (records.isEmpty)
+          const PlainCard(child: Text('No completed handoff rows yet.'))
+        else
+          ...records.map(
+            (record) => PlainCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: record.status.color.withOpacity(0.16),
+                  child: Icon(
+                      record.isReturned ? Icons.check_circle : Icons.build,
+                      color: record.status.color),
+                ),
+                title: Text(
+                    '${formatDay(record.checkoutAt)} · ${record.toolName}'),
+                subtitle: Text(
+                    '${record.borrowerName} · ${record.status.label} · ${record.attachmentCount} media'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => setState(() {
+                  _selectedRecordId = record.id;
+                  _pageIndex = 3;
+                }),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBorrowerLookup() {
+    final query = _borrowerSearchController.text.trim().toLowerCase();
+    final records = _handoffs
+        .where((record) =>
+            query.isEmpty || record.borrowerName.toLowerCase().contains(query))
+        .toList();
+    final current = records.where((record) => !record.isReturned).toList();
+    final overdueCount = records.where((record) => record.isOverdue).length;
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Borrower Lookup',
+          subtitle:
+              'Find a borrower, their current checkouts, overdue badges, and history route.',
+        ),
+        TextField(
+          key: const Key('borrower_search_field'),
+          controller: _borrowerSearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(
+            labelText: 'Borrower search field',
+            prefixIcon: Icon(Icons.person_search),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        PlainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Borrower profile card',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Text(query.isEmpty
+                  ? 'All borrowers'
+                  : _borrowerSearchController.text),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  Chip(label: Text('${current.length} current checkouts')),
+                  Chip(label: Text('$overdueCount overdue badge count')),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (current.isEmpty)
+          const PlainCard(
+              child: Text('No current checkouts for this borrower.'))
+        else
+          ...current.map(
+            (record) => PlainCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(record.toolName),
+                subtitle: Text(
+                    '${record.barcode} · due ${formatDateTime(record.expectedReturnAt)}'),
+                trailing: Text(record.status.label),
+                onTap: () => setState(() {
+                  _selectedRecordId = record.id;
+                  _pageIndex = 3;
+                }),
+              ),
+            ),
+          ),
+        OutlinedButton.icon(
+          onPressed: () => setState(() => _pageIndex = 4),
+          icon: const Icon(Icons.history),
+          label: const Text('Checkout history link'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSettings() {
+    return ScreenScroll(
+      children: [
+        const SectionTitle(
+          title: 'Settings',
+          subtitle:
+              'Configure default return time, location label, export options, clear history, and app about.',
+        ),
+        PlainCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Default return time picker',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [4, 8, 24].map((hours) {
+                  return ChoiceChip(
+                    label: Text('$hours hours'),
+                    selected: _settings.defaultReturnHours == hours,
+                    onSelected: (_) async {
+                      setState(() => _settings =
+                          _settings.copyWith(defaultReturnHours: hours));
+                      await _persistSettings();
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        TextField(
+          controller: _locationController,
+          onChanged: (value) async {
+            _settings = _settings.copyWith(
+                locationLabel: value.trim().isEmpty
+                    ? AppSettings.defaults.locationLabel
+                    : value.trim());
+            await _persistSettings();
+            setState(() {});
+          },
+          decoration: const InputDecoration(
+            labelText: 'Location label field',
+            prefixIcon: Icon(Icons.location_on),
+            border: OutlineInputBorder(),
+          ),
+        ),
+        FilledButton.icon(
+          key: const Key('export_log_button'),
+          onPressed: _exportLog,
+          icon: const Icon(Icons.ios_share),
+          label: const Text('Export handoff log button'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _clearHistory,
+          icon: const Icon(Icons.delete_sweep),
+          label: const Text('Clear history button'),
+        ),
+        ReadbackCard(
+          rows: [
+            ReadbackRow('Last export', _settings.lastExportSummary),
+            const ReadbackRow('page_id: about',
+                'About section · Tool Room Handoff Log 0.0.1 · local-first iOS utility'),
+          ],
+        ),
+      ],
+    );
+  }
+}
