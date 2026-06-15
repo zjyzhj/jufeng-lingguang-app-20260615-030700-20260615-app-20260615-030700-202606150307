@@ -447,4 +447,82 @@ void main() {
     expect(saved.single.history.last,
         'updated: saved with 1 persisted media ref(s)');
   });
+
+  testWidgets(
+      '0.0.4 delete_photo hides evidence and restore_evidence returns detail readback',
+      (tester) async {
+    const removedRef = 'deterministic-media-amber-saw';
+    const retainedRef = 'deterministic-media-blue-gauge';
+    final repository = MemoryHandoffRepository(
+      initialHandoffs: [
+        HandoffRecord(
+          id: 'restore-media-handoff',
+          barcode: 'TAG-RESTORE',
+          toolName: 'Thermal scanner',
+          borrowerName: 'Maya Chen',
+          condition: 'good',
+          checkoutAt: DateTime(2026, 6, 15, 9),
+          expectedReturnAt: DateTime(2026, 6, 15, 17),
+          mediaRefs: const [removedRef, retainedRef],
+          status: HandoffStatus.captured,
+          history: const ['captured: seeded restore media record'],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HandoffHomePage(
+          repository: repository,
+          initialPageId: handoffBoardPageId,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('0.0.4 Remove/Restore Media'), findsOneWidget);
+    expect(find.byKey(const Key('media_preview_$removedRef')), findsOneWidget);
+    expect(find.byKey(const Key('media_preview_$retainedRef')), findsOneWidget);
+    expect(find.text('no removed evidence pending'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('delete_photo_button')));
+    await tester.tap(find.byKey(const Key('delete_photo_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('media_preview_$removedRef')), findsNothing);
+    expect(find.byKey(const Key('media_preview_$retainedRef')), findsOneWidget);
+    expect(
+      find.text('1 removed · restore available: $removedRef'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Removed evidence $removedRef · undo/restore'),
+      findsWidgets,
+    );
+    var saved = await repository.loadHandoffs();
+    expect(saved.single.mediaRefs, const [retainedRef]);
+    expect(saved.single.removedMediaRefs, const [removedRef]);
+    expect(saved.single.history.last,
+        'delete_photo: removed $removedRef from visible evidence');
+
+    await tester
+        .ensureVisible(find.byKey(const Key('restore_evidence_button')));
+    await tester.tap(find.byKey(const Key('restore_evidence_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('media_preview_$removedRef')), findsOneWidget);
+    expect(find.byKey(const Key('media_preview_$retainedRef')), findsOneWidget);
+    expect(find.text('no removed evidence pending'), findsOneWidget);
+    expect(
+      find.textContaining('Restored evidence $removedRef · visible'),
+      findsWidgets,
+    );
+    saved = await repository.loadHandoffs();
+    expect(saved.single.mediaRefs, const [removedRef, retainedRef]);
+    expect(saved.single.removedMediaRefs, isEmpty);
+    expect(saved.single.history.last,
+        'restore_evidence: restored $removedRef into item detail');
+  });
 }

@@ -12,6 +12,7 @@ class HandoffRecord {
     this.actualReturnAt,
     int attachmentCount = 0,
     List<String>? mediaRefs,
+    List<String>? removedMediaRefs,
     this.revisionReason,
     required this.status,
     required this.history,
@@ -20,7 +21,8 @@ class HandoffRecord {
               attachmentCount,
               (index) => 'deterministic-media-${index + 1}',
             ),
-        attachmentCount = mediaRefs?.length ?? attachmentCount;
+        attachmentCount = mediaRefs?.length ?? attachmentCount,
+        removedMediaRefs = List.unmodifiable(removedMediaRefs ?? const []);
 
   final String id;
   final String barcode;
@@ -32,6 +34,7 @@ class HandoffRecord {
   final DateTime? actualReturnAt;
   final int attachmentCount;
   final List<String> mediaRefs;
+  final List<String> removedMediaRefs;
   final String? revisionReason;
   final HandoffStatus status;
   final List<String> history;
@@ -55,6 +58,7 @@ class HandoffRecord {
     DateTime? actualReturnAt,
     int? attachmentCount,
     List<String>? mediaRefs,
+    List<String>? removedMediaRefs,
     String? revisionReason,
     bool clearRevisionReason = false,
     HandoffStatus? status,
@@ -72,6 +76,7 @@ class HandoffRecord {
       attachmentCount:
           attachmentCount ?? mediaRefs?.length ?? this.attachmentCount,
       mediaRefs: mediaRefs ?? this.mediaRefs,
+      removedMediaRefs: removedMediaRefs ?? this.removedMediaRefs,
       revisionReason:
           clearRevisionReason ? null : revisionReason ?? this.revisionReason,
       status: status ?? this.status,
@@ -90,6 +95,7 @@ class HandoffRecord {
         'actualReturnAt': actualReturnAt?.toIso8601String(),
         'attachmentCount': attachmentCount,
         'mediaRefs': mediaRefs,
+        'removedMediaRefs': removedMediaRefs,
         'revisionReason': revisionReason,
         'status': status.storageKey,
         'history': history,
@@ -110,6 +116,9 @@ class HandoffRecord {
       attachmentCount: json['attachmentCount'] as int? ??
           (json['mediaRefs'] as List<dynamic>? ?? const []).length,
       mediaRefs: (json['mediaRefs'] as List<dynamic>?)
+          ?.map((value) => value.toString())
+          .toList(),
+      removedMediaRefs: (json['removedMediaRefs'] as List<dynamic>?)
           ?.map((value) => value.toString())
           .toList(),
       revisionReason: json['revisionReason'] as String?,

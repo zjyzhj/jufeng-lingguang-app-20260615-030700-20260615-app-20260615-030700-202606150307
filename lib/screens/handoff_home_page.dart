@@ -344,6 +344,48 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     await _persistHandoffs();
   }
 
+  Future<void> _deletePhoto(HandoffRecord record) async {
+    if (record.mediaRefs.isEmpty) {
+      _replaceRecord(record, 'No persisted media available to remove');
+      return;
+    }
+    final removedRef = record.mediaRefs.first;
+    final updated = record.copyWith(
+      mediaRefs: record.mediaRefs.skip(1).toList(),
+      removedMediaRefs: [removedRef, ...record.removedMediaRefs],
+      history: [
+        ...record.history,
+        'delete_photo: removed $removedRef from visible evidence',
+      ],
+    );
+    _replaceRecord(
+      updated,
+      'Removed evidence $removedRef · undo/restore available',
+    );
+    await _persistHandoffs();
+  }
+
+  Future<void> _restoreEvidence(HandoffRecord record) async {
+    if (record.removedMediaRefs.isEmpty) {
+      _replaceRecord(record, 'No removed evidence waiting to restore');
+      return;
+    }
+    final restoredRef = record.removedMediaRefs.first;
+    final updated = record.copyWith(
+      mediaRefs: [restoredRef, ...record.mediaRefs],
+      removedMediaRefs: record.removedMediaRefs.skip(1).toList(),
+      history: [
+        ...record.history,
+        'restore_evidence: restored $restoredRef into item detail',
+      ],
+    );
+    _replaceRecord(
+      updated,
+      'Restored evidence $restoredRef · visible in item detail',
+    );
+    await _persistHandoffs();
+  }
+
   String _revisionStateReadback(HandoffRecord record) {
     if (record.status == HandoffStatus.needsRevision) {
       return 'needs-revision state visible';
@@ -732,6 +774,14 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 record.isReturned ? 'reviewed at intake' : 'pending'),
             ReadbackRow('Persisted media refs',
                 '${record.mediaRefs.length} media ref(s): ${record.mediaRefs.join(', ')}'),
+            const ReadbackRow('0.0.4 Remove/Restore Media',
+                'delete_photo hides evidence · restore_evidence returns it'),
+            ReadbackRow(
+              'Undo/restore status',
+              record.removedMediaRefs.isEmpty
+                  ? 'no removed evidence pending'
+                  : '${record.removedMediaRefs.length} removed · restore available: ${record.removedMediaRefs.join(', ')}',
+            ),
             const ReadbackRow('0.0.2 Review Evidence',
                 'full preview · replacement reflected · review queue sync'),
             ReadbackRow(
@@ -776,6 +826,18 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               onPressed: () => _markReturned(record),
               icon: const Icon(Icons.assignment_turned_in),
               label: const Text('Mark returned button'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('delete_photo_button'),
+              onPressed: () => _deletePhoto(record),
+              icon: const Icon(Icons.hide_image_outlined),
+              label: const Text('Delete photo'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('restore_evidence_button'),
+              onPressed: () => _restoreEvidence(record),
+              icon: const Icon(Icons.restore_page_outlined),
+              label: const Text('Restore evidence'),
             ),
             OutlinedButton.icon(
               key: const Key('flag_revision_button'),
