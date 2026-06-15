@@ -12,16 +12,22 @@ class FakeIapPlatform extends InAppPurchasePlatform {
   String? lastBoughtProductId;
   bool? lastAutoConsume;
   int completedPurchases = 0;
+  int availabilityChecks = 0;
+  int productQueryCount = 0;
 
   @override
   Stream<List<PurchaseDetails>> get purchaseStream => _controller.stream;
 
   @override
-  Future<bool> isAvailable() async => true;
+  Future<bool> isAvailable() async {
+    availabilityChecks += 1;
+    return true;
+  }
 
   @override
   Future<ProductDetailsResponse> queryProductDetails(
       Set<String> identifiers) async {
+    productQueryCount += 1;
     return ProductDetailsResponse(
       productDetails: [
         for (final id in identifiers)
@@ -86,6 +92,25 @@ void main() {
       expect(toolCreditProductById('missing'), isNull);
     });
 
+    testWidgets('home page does not trigger StoreKit before Credit Store entry',
+        (tester) async {
+      final fakePlatform = FakeIapPlatform();
+      InAppPurchasePlatform.instance = fakePlatform;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HandoffHomePage(repository: MemoryHandoffRepository()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(fakePlatform.availabilityChecks, 0);
+      expect(fakePlatform.productQueryCount, 0);
+      expect(fakePlatform.lastBoughtProductId, isNull);
+
+      await fakePlatform.dispose();
+    });
+
     testWidgets('wallet entry opens credit store with 27 purchase buttons',
         (tester) async {
       await tester.pumpWidget(
@@ -140,6 +165,48 @@ void main() {
       final settings = await repository.loadSettings();
       expect(settings.evidenceCredits, 210);
       expect(settings.processedPurchaseKeys, contains('fake-473900-tx'));
+
+      await fakePlatform.dispose();
+    });
+
+    testWidgets(
+        'restored consumable callback is completed without adding credits',
+        (tester) async {
+      final fakePlatform = FakeIapPlatform();
+      InAppPurchasePlatform.instance = fakePlatform;
+      final repository = MemoryHandoffRepository();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HandoffHomePage(
+            repository: repository,
+            initialPageId: creditStorePageId,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      fakePlatform._controller.add([
+        PurchaseDetails(
+          purchaseID: 'restored-473900-tx',
+          productID: '473900',
+          verificationData: const PurchaseVerificationData(
+            localVerificationData: 'local-restored',
+            serverVerificationData: 'server-restored',
+            source: 'fake_storekit',
+          ),
+          transactionDate:
+              DateTime(2026, 6, 15).millisecondsSinceEpoch.toString(),
+          status: PurchaseStatus.restored,
+        )..pendingCompletePurchase = true,
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(fakePlatform.completedPurchases, 1);
+      final settings = await repository.loadSettings();
+      expect(settings.evidenceCredits, 100);
+      expect(settings.processedPurchaseKeys, isEmpty);
+      expect(find.textContaining('Restored transaction cleaned'), findsWidgets);
 
       await fakePlatform.dispose();
     });

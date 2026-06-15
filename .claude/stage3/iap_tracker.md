@@ -56,3 +56,8 @@ Branch: dev/1.1.0
 - Aggregate release gate remains fail-closed until worker lane evidence, UltraQA, and leader-owned release integration complete.
 
 - PASS: `flutter build ios --simulator --no-codesign` → `team_1_1_0/worker-1-iap/logs/flutter_build_ios_simulator.log`.
+
+
+## MainAgent UltraQA repair
+- lazy StoreKit initialization repaired: startup/home page no longer subscribes to purchaseStream, calls isAvailable, or queries product details; Credit Store entry schedules initialization and keeps one purchaseStream listener.
+- restored terminal state handled and completed without issuing consumable credits; duplicate purchase keys remain idempotent.

@@ -73,6 +73,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   final _mediaSource = const DeterministicMediaSource();
   final _iap = InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSubscription;
+  var _creditStoreInitializationStarted = false;
+  var _creditStoreInitializationScheduled = false;
 
   var _pageIndex = 0;
   var _loading = true;
@@ -99,17 +101,10 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         toolCreditCatalog
             .map((product) => ToolCreditOffer(product: product))
             .toList(growable: false);
-    _purchaseSubscription =
-        _iap.purchaseStream.listen(_handlePurchaseUpdates, onError: (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _creditStoreStatus = 'Purchase stream error: $error';
-      });
-    });
     _loadState();
-    _initializeCreditStore();
+    if (widget.initialPageId == creditStorePageId) {
+      _scheduleCreditStoreInitialization();
+    }
   }
 
   @override
@@ -148,7 +143,53 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
 
   Future<void> _persistSettings() => widget.repository.saveSettings(_settings);
 
+  void _selectPage(int index) {
+    setState(() => _pageIndex = index);
+    if (_pages[index].pageId == creditStorePageId) {
+      _scheduleCreditStoreInitialization();
+    }
+  }
+
+  void _openCreditStore() {
+    _selectPage(primaryPageIndexForPageId(creditStorePageId));
+  }
+
+  void _ensurePurchaseStreamListener() {
+    if (_purchaseSubscription != null) {
+      return;
+    }
+    _purchaseSubscription =
+        _iap.purchaseStream.listen(_handlePurchaseUpdates, onError: (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _creditStoreStatus = 'Purchase stream error: $error';
+      });
+    });
+  }
+
+  void _scheduleCreditStoreInitialization() {
+    if (_creditStoreInitializationStarted ||
+        _creditStoreInitializationScheduled) {
+      return;
+    }
+    _creditStoreInitializationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _creditStoreInitializationScheduled = false;
+      if (!mounted || _creditStoreInitializationStarted) {
+        return;
+      }
+      _initializeCreditStore();
+    });
+  }
+
   Future<void> _initializeCreditStore() async {
+    if (_creditStoreInitializationStarted) {
+      return;
+    }
+    _creditStoreInitializationStarted = true;
+    _ensurePurchaseStreamListener();
     var available = false;
     try {
       available = await _iap.isAvailable();
@@ -170,7 +211,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       setState(() {
         _creditStoreAvailable = false;
         _creditStoreStatus =
-            'Store unavailable locally; App Store sandbox required for real purchases';
+            'StoreKit waits for Credit Store entry; App Store sandbox required for real purchases';
       });
       return;
     }
@@ -259,6 +300,11 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 'Duplicate purchase callback ignored for ${purchase.productID}';
           });
         }
+      } else if (purchase.status == PurchaseStatus.restored && mounted) {
+        setState(() {
+          _creditStoreStatus =
+              'Restored transaction cleaned for ${purchase.productID}; consumable credits are not restored';
+        });
       } else if (purchase.status == PurchaseStatus.error && mounted) {
         setState(() {
           _creditStoreStatus =
@@ -289,6 +335,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     if (_settings.evidenceCredits < evidencePhotoCreditCost) {
       setState(() {
         _pageIndex = primaryPageIndexForPageId(creditStorePageId);
+        _scheduleCreditStoreInitialization();
         _statusMessage =
             'Credit balance too low · Need $evidencePhotoCreditCost evidence credits for $reason · ${_settings.evidenceCredits} available';
       });
@@ -805,7 +852,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               RouteDock(
                 pages: _pages,
                 selectedIndex: _pageIndex,
-                onSelected: (index) => setState(() => _pageIndex = index),
+                onSelected: _selectPage,
               ),
             ],
           ),
@@ -898,8 +945,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             ),
             OutlinedButton.icon(
               key: const Key('scan_credit_store_button'),
-              onPressed: () => setState(() =>
-                  _pageIndex = primaryPageIndexForPageId(creditStorePageId)),
+              onPressed: () => _openCreditStore(),
               icon: const Icon(Icons.add_card),
               label: const Text('Open Credit Store'),
             ),
@@ -1414,8 +1460,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               if (allowNavigation)
                 TextButton.icon(
                   key: const Key('wallet_open_store_button'),
-                  onPressed: () => setState(() => _pageIndex =
-                      primaryPageIndexForPageId(creditStorePageId)),
+                  onPressed: () => _openCreditStore(),
                   icon: const Icon(Icons.add_card),
                   label: const Text('Add credits'),
                 ),
