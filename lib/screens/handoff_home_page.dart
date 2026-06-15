@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/deterministic_media_source.dart';
+import '../data/deterministic_scanner_adapter.dart';
 import '../data/handoff_repository.dart';
 import '../models/app_settings.dart';
 import '../models/handoff_record.dart';
@@ -32,12 +34,16 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   final _borrowerSearchController = TextEditingController(text: 'Maya Chen');
   final _locationController =
       TextEditingController(text: AppSettings.defaults.locationLabel);
+  final _scannerAdapter = const DeterministicScannerAdapter();
+  final _mediaSource = const DeterministicMediaSource();
 
   var _pageIndex = 0;
   var _loading = true;
   var _flashEnabled = false;
   var _condition = 'good';
   var _formAttachmentCount = 1;
+  var _draftMediaRefs = <String>[DeterministicMediaSource.seedRefs.first];
+  var _expectedReturnHours = AppSettings.defaults.defaultReturnHours;
   var _filter = 'all';
   var _statusMessage = 'Ready to scan tool tags';
   var _selectedRecordId = '';
@@ -73,6 +79,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
     setState(() {
       _handoffs = handoffs;
       _settings = settings;
+      _expectedReturnHours = settings.defaultReturnHours;
       _locationController.text = settings.locationLabel;
       _selectedRecordId = handoffs.isEmpty ? '' : handoffs.first.id;
       _loading = false;
@@ -156,41 +163,65 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
   }
 
   Future<void> _captureTag() async {
+    final permissionGranted = await _scannerAdapter.requestCameraPermission();
+    if (!permissionGranted) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _statusMessage = 'Camera permission denied · use manual entry fallback';
+      });
+      return;
+    }
+    final result = await _scannerAdapter.scanNextTag(
+      fallback: _barcodeController.text.trim().isEmpty
+          ? 'TAG-4821'
+          : _barcodeController.text.trim(),
+    );
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _editingRecordId = null;
-      _formAttachmentCount = 1;
-      _barcodeController.text =
-          'TAG-${DateTime.now().millisecondsSinceEpoch % 9000 + 1000}';
-      _statusMessage = 'Draft captured for ${_barcodeController.text}';
+      _draftMediaRefs = <String>[DeterministicMediaSource.seedRefs.first];
+      _formAttachmentCount = _draftMediaRefs.length;
+      _barcodeController.text = result.barcode;
+      _statusMessage =
+          'Scanner adapter captured ${result.barcode} via ${result.source}';
       _pageIndex = 1;
     });
   }
 
   void _addDraftMedia() {
     setState(() {
-      _formAttachmentCount++;
+      _draftMediaRefs = [
+        ..._draftMediaRefs,
+        _mediaSource.nextRef(_draftMediaRefs)
+      ];
+      _formAttachmentCount = _draftMediaRefs.length;
       _statusMessage =
-          'Added media placeholder · $_formAttachmentCount attached';
+          'Added deterministic media preview · $_formAttachmentCount attached';
     });
   }
 
   void _replaceDraftMedia() {
     setState(() {
-      if (_formAttachmentCount == 0) {
-        _formAttachmentCount = 1;
-      }
+      _draftMediaRefs = _mediaSource.replaceRefs(_draftMediaRefs);
+      _formAttachmentCount = _draftMediaRefs.length;
       _statusMessage =
-          'Replaced media placeholder · $_formAttachmentCount attached';
+          'Replaced deterministic media preview · $_formAttachmentCount attached';
     });
   }
 
   void _removeDraftMedia() {
     setState(() {
-      if (_formAttachmentCount > 0) {
-        _formAttachmentCount--;
+      if (_draftMediaRefs.isNotEmpty) {
+        _draftMediaRefs =
+            _draftMediaRefs.take(_draftMediaRefs.length - 1).toList();
       }
+      _formAttachmentCount = _draftMediaRefs.length;
       _statusMessage =
-          'Removed media placeholder · $_formAttachmentCount attached';
+          'Removed persisted media preview · $_formAttachmentCount attached';
     });
   }
 
@@ -217,10 +248,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         toolName: toolName,
         borrowerName: borrowerName,
         condition: _condition,
-        attachmentCount: _formAttachmentCount,
+        expectedReturnAt:
+            current.checkoutAt.add(Duration(hours: _expectedReturnHours)),
+        mediaRefs: _draftMediaRefs,
         history: [
           ...current.history,
-          'updated: saved with $_formAttachmentCount media attachment(s)',
+          'updated: saved with $_formAttachmentCount persisted media ref(s)',
         ],
       );
       setState(() {
@@ -230,7 +263,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         _selectedRecordId = updated.id;
         _editingRecordId = null;
         _statusMessage =
-            'Updated ${updated.toolName} with $_formAttachmentCount media attachment(s)';
+            'Updated ${updated.toolName} with $_formAttachmentCount persisted media ref(s)';
         _pageIndex = 2;
       });
       await _persistHandoffs();
@@ -244,12 +277,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       borrowerName: borrowerName,
       condition: _condition,
       checkoutAt: now,
-      expectedReturnAt: now.add(Duration(hours: _settings.defaultReturnHours)),
-      attachmentCount: _formAttachmentCount,
+      expectedReturnAt: now.add(Duration(hours: _expectedReturnHours)),
+      mediaRefs: _draftMediaRefs,
       status: HandoffStatus.captured,
       history: [
-        'draft: barcode read ${_barcodeController.text.trim()}',
-        'captured: saved with $_formAttachmentCount media attachment(s)',
+        'draft: scanner adapter read ${_barcodeController.text.trim()}',
+        'captured: saved with $_formAttachmentCount persisted media ref(s)',
       ],
     );
     setState(() {
@@ -401,10 +434,10 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             'page_id: onboarding · First-time guide for scanner, media evidence, and local-only handoff flow.',
           ),
         ),
-        CameraPlaceholder(
+        ScannerPreview(
           flashEnabled: _flashEnabled,
           recordCount: _handoffs.length,
-          attachmentCount: _formAttachmentCount,
+          mediaRefCount: _draftMediaRefs.length,
         ),
         Row(
           children: [
@@ -413,7 +446,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 key: const Key('capture_tag_button'),
                 onPressed: _captureTag,
                 icon: const Icon(Icons.qr_code_scanner),
-                label: const Text('Capture TAG-4821'),
+                label: const Text('Scan via adapter'),
               ),
             ),
             const SizedBox(width: 8),
@@ -503,14 +536,26 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         ReadbackCard(
           rows: [
             ReadbackRow('Expected return time picker',
-                '${_settings.defaultReturnHours} hours from checkout'),
+                '$_expectedReturnHours hours from checkout'),
             const ReadbackRow(
                 'Local persistence', 'SharedPreferences repository'),
           ],
         ),
-        MediaPlaceholder(
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final hours in const [4, 8, 24])
+              ChoiceChip(
+                key: Key('expected_return_${hours}_hours'),
+                label: Text('$hours hours'),
+                selected: _expectedReturnHours == hours,
+                onSelected: (_) => setState(() => _expectedReturnHours = hours),
+              ),
+          ],
+        ),
+        MediaPreviewStrip(
           title: 'Photo attachment thumbnail',
-          attachmentCount: _formAttachmentCount,
+          mediaRefs: _draftMediaRefs,
           large: false,
         ),
         Wrap(
@@ -521,7 +566,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
               key: const Key('add_media_button'),
               onPressed: _addDraftMedia,
               icon: const Icon(Icons.add_photo_alternate),
-              label: Text('Add media ($_formAttachmentCount)'),
+              label: Text('Add media (${_draftMediaRefs.length})'),
             ),
             OutlinedButton.icon(
               key: const Key('replace_media_button'),
@@ -629,9 +674,9 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           subtitle:
               'Large photo, checkout metadata, return state, edit path, and history timeline.',
         ),
-        MediaPlaceholder(
-          title: 'Large tool photo placeholder',
-          attachmentCount: record.attachmentCount,
+        MediaPreviewStrip(
+          title: 'Large persisted tool media preview',
+          mediaRefs: record.mediaRefs,
           large: true,
         ),
         ReadbackCard(
@@ -650,8 +695,8 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             ReadbackRow('Condition at checkout', record.condition),
             ReadbackRow('Return condition',
                 record.isReturned ? 'reviewed at intake' : 'pending'),
-            ReadbackRow('Attachment count',
-                '${record.attachmentCount} media placeholder(s)'),
+            ReadbackRow('Persisted media refs',
+                '${record.mediaRefs.length} media ref(s): ${record.mediaRefs.join(', ')}'),
             ReadbackRow('Status', record.status.storageKey),
           ],
         ),
@@ -667,7 +712,12 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                 _condition = record.condition;
                 setState(() {
                   _editingRecordId = record.id;
-                  _formAttachmentCount = record.attachmentCount;
+                  _draftMediaRefs = [...record.mediaRefs];
+                  _formAttachmentCount = _draftMediaRefs.length;
+                  _expectedReturnHours = record.expectedReturnAt
+                      .difference(record.checkoutAt)
+                      .inHours
+                      .clamp(1, 72);
                   _pageIndex = 1;
                 });
               },
@@ -749,9 +799,16 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                   leading: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      const CircleAvatar(
-                        backgroundColor: Color(0xFFE8EDF5),
-                        child: Icon(Icons.photo, color: Color(0xFF405B8A)),
+                      CircleAvatar(
+                        backgroundColor: const Color(0xFFE8EDF5),
+                        child: ClipOval(
+                          child: DeterministicMediaImage(
+                            mediaRef: record.mediaRefs.isEmpty
+                                ? DeterministicMediaSource.seedRefs.first
+                                : record.mediaRefs.first,
+                            semanticLabel: 'history persisted media preview',
+                          ),
+                        ),
                       ),
                       Positioned(
                         right: -4,
@@ -772,7 +829,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
                   ),
                   title: Text(record.toolName),
                   subtitle: Text(
-                    '${record.borrowerName} · ${record.status.storageKey} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.attachmentCount} media marker',
+                    '${record.borrowerName} · ${record.status.storageKey} · returned ${formatDateTime(record.actualReturnAt ?? record.checkoutAt)} · ${record.mediaRefs.length} persisted media ref(s)',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => setState(() {

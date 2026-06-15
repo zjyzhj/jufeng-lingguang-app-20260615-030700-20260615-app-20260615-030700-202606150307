@@ -36,6 +36,7 @@ void main() {
     await tester.tap(find.byKey(const Key('capture_tag_button')));
     await tester.pumpAndSettle();
     expect(find.text('Tool Detail Form'), findsWidgets);
+    expect(find.textContaining('Scanner adapter captured'), findsWidgets);
 
     await tester.ensureVisible(find.byKey(const Key('tool_name_field')));
     await tester.enterText(
@@ -56,7 +57,8 @@ void main() {
     await tester.tap(find.text('Open detail'));
     await tester.pumpAndSettle();
     expect(find.text('captured'), findsOneWidget);
-    expect(find.textContaining('1 media placeholder'), findsOneWidget);
+    expect(find.textContaining('1 persisted media ref'), findsWidgets);
+    expect(find.byType(Image), findsWidgets);
 
     for (var i = 0; i < 4; i++) {
       await tester
@@ -227,10 +229,10 @@ void main() {
     expect(find.text('Active torque wrench'), findsNothing);
     expect(
       find.textContaining(
-          'Avery Stone · exported · returned 06/14 19:05 · 3 media marker'),
+          'Avery Stone · exported · returned 06/14 19:05 · 3 persisted media ref(s)'),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.photo), findsWidgets);
+    expect(find.byType(Image), findsWidgets);
     expect(find.byIcon(Icons.check_circle), findsWidgets);
     expect(find.byKey(const Key('history_refresh_button')), findsOneWidget);
 
@@ -276,21 +278,22 @@ void main() {
 
     await tester.tap(find.text('Open detail'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('3 media placeholder'), findsOneWidget);
+    expect(find.textContaining('3 persisted media ref'), findsWidgets);
+    expect(find.byType(Image), findsWidgets);
 
     await tester.ensureVisible(find.text('Edit button'));
     await tester.tap(find.text('Edit button'));
     await tester.pumpAndSettle();
     expect(find.text('Tool Detail Form'), findsWidgets);
-    expect(find.textContaining('3 attachment(s)'), findsOneWidget);
+    expect(find.textContaining('3 persisted media ref'), findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('remove_media_button')));
     await tester.tap(find.byKey(const Key('remove_media_button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('remove_media_button')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 attachment(s)'), findsOneWidget);
-    expect(find.textContaining('Removed media placeholder · 1 attached'),
+    expect(find.textContaining('1 persisted media ref'), findsOneWidget);
+    expect(find.textContaining('Removed persisted media preview · 1 attached'),
         findsOneWidget);
 
     await tester.ensureVisible(find.byKey(const Key('save_handoff_button')));
@@ -303,7 +306,8 @@ void main() {
     final saved = await repository.loadHandoffs();
     expect(saved, hasLength(1));
     expect(saved.single.attachmentCount, 1);
-    expect(
-        saved.single.history.last, 'updated: saved with 1 media attachment(s)');
+    expect(saved.single.mediaRefs, hasLength(1));
+    expect(saved.single.history.last,
+        'updated: saved with 1 persisted media ref(s)');
   });
 }

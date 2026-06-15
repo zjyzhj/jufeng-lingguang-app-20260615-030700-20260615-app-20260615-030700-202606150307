@@ -10,10 +10,16 @@ class HandoffRecord {
     required this.checkoutAt,
     required this.expectedReturnAt,
     this.actualReturnAt,
-    required this.attachmentCount,
+    int attachmentCount = 0,
+    List<String>? mediaRefs,
     required this.status,
     required this.history,
-  });
+  })  : mediaRefs = mediaRefs ??
+            List<String>.generate(
+              attachmentCount,
+              (index) => 'deterministic-media-${index + 1}',
+            ),
+        attachmentCount = mediaRefs?.length ?? attachmentCount;
 
   final String id;
   final String barcode;
@@ -24,6 +30,7 @@ class HandoffRecord {
   final DateTime expectedReturnAt;
   final DateTime? actualReturnAt;
   final int attachmentCount;
+  final List<String> mediaRefs;
   final HandoffStatus status;
   final List<String> history;
 
@@ -45,6 +52,7 @@ class HandoffRecord {
     DateTime? expectedReturnAt,
     DateTime? actualReturnAt,
     int? attachmentCount,
+    List<String>? mediaRefs,
     HandoffStatus? status,
     List<String>? history,
   }) {
@@ -57,7 +65,9 @@ class HandoffRecord {
       checkoutAt: checkoutAt,
       expectedReturnAt: expectedReturnAt ?? this.expectedReturnAt,
       actualReturnAt: actualReturnAt ?? this.actualReturnAt,
-      attachmentCount: attachmentCount ?? this.attachmentCount,
+      attachmentCount:
+          attachmentCount ?? mediaRefs?.length ?? this.attachmentCount,
+      mediaRefs: mediaRefs ?? this.mediaRefs,
       status: status ?? this.status,
       history: history ?? this.history,
     );
@@ -73,6 +83,7 @@ class HandoffRecord {
         'expectedReturnAt': expectedReturnAt.toIso8601String(),
         'actualReturnAt': actualReturnAt?.toIso8601String(),
         'attachmentCount': attachmentCount,
+        'mediaRefs': mediaRefs,
         'status': status.storageKey,
         'history': history,
       };
@@ -89,7 +100,11 @@ class HandoffRecord {
       actualReturnAt: json['actualReturnAt'] == null
           ? null
           : DateTime.parse(json['actualReturnAt'] as String),
-      attachmentCount: json['attachmentCount'] as int,
+      attachmentCount: json['attachmentCount'] as int? ??
+          (json['mediaRefs'] as List<dynamic>? ?? const []).length,
+      mediaRefs: (json['mediaRefs'] as List<dynamic>?)
+          ?.map((value) => value.toString())
+          .toList(),
       status: HandoffStatus.fromStorage(json['status'] as String),
       history: List<String>.from(json['history'] as List<dynamic>? ?? const []),
     );

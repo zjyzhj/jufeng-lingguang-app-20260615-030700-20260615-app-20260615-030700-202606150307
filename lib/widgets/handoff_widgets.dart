@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/deterministic_media_source.dart';
 import '../models/handoff_record.dart';
 import '../models/handoff_status.dart';
 import '../state/handoff_page_inventory.dart';
@@ -235,17 +236,17 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-class CameraPlaceholder extends StatelessWidget {
-  const CameraPlaceholder({
+class ScannerPreview extends StatelessWidget {
+  const ScannerPreview({
     super.key,
     required this.flashEnabled,
     required this.recordCount,
-    required this.attachmentCount,
+    required this.mediaRefCount,
   });
 
   final bool flashEnabled;
   final int recordCount;
-  final int attachmentCount;
+  final int mediaRefCount;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +279,7 @@ class CameraPlaceholder extends StatelessWidget {
                   borderRadius: BorderRadius.circular(26),
                 ),
                 child: const Center(
-                  child: Text('scanning reticle overlay',
+                  child: Text('deterministic scanner reticle overlay',
                       style: TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800)),
                 ),
@@ -297,7 +298,7 @@ class CameraPlaceholder extends StatelessWidget {
             Positioned(
               left: 14,
               bottom: 14,
-              child: DarkPill(label: '$attachmentCount media slot(s)'),
+              child: DarkPill(label: '$mediaRefCount persisted media ref(s)'),
             ),
           ],
         ),
@@ -325,16 +326,38 @@ class DarkPill extends StatelessWidget {
   }
 }
 
-class MediaPlaceholder extends StatelessWidget {
-  const MediaPlaceholder({
+class DeterministicMediaImage extends StatelessWidget {
+  const DeterministicMediaImage({
+    super.key,
+    required this.mediaRef,
+    this.semanticLabel,
+  });
+
+  final String mediaRef;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.memory(
+      const DeterministicMediaSource().previewBytes(mediaRef),
+      key: Key('media_preview_$mediaRef'),
+      semanticLabel: semanticLabel ?? 'persisted deterministic media preview',
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+    );
+  }
+}
+
+class MediaPreviewStrip extends StatelessWidget {
+  const MediaPreviewStrip({
     super.key,
     required this.title,
-    required this.attachmentCount,
+    required this.mediaRefs,
     required this.large,
   });
 
   final String title;
-  final int attachmentCount;
+  final List<String> mediaRefs;
   final bool large;
 
   @override
@@ -349,16 +372,35 @@ class MediaPlaceholder extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.photo_camera,
-              size: large ? 72 : 42, color: const Color(0xFF405B8A)),
-          const SizedBox(height: 10),
           Text(title,
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
                   ?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Expanded(
+            child: mediaRefs.isEmpty
+                ? const Center(child: Text('No persisted media refs'))
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    scrollDirection: Axis.horizontal,
+                    itemBuilder: (context, index) => ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: SizedBox(
+                        width: large ? 190 : 96,
+                        child: DeterministicMediaImage(
+                          mediaRef: mediaRefs[index],
+                          semanticLabel: 'persisted media preview ${index + 1}',
+                        ),
+                      ),
+                    ),
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemCount: mediaRefs.length,
+                  ),
+          ),
           const SizedBox(height: 4),
-          Text('$attachmentCount attachment(s) · media placeholder大图',
+          Text(
+              '${mediaRefs.length} persisted media ref(s) · Image.memory preview',
               key: const Key('attachment_count_readback')),
         ],
       ),
@@ -410,7 +452,15 @@ class HandoffCardView extends StatelessWidget {
                   color: const Color(0xFFE8EDF5),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Icon(Icons.photo, color: Color(0xFF405B8A)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: DeterministicMediaImage(
+                    mediaRef: record.mediaRefs.isEmpty
+                        ? DeterministicMediaSource.seedRefs.first
+                        : record.mediaRefs.first,
+                    semanticLabel: 'board persisted media thumbnail',
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -431,7 +481,7 @@ class HandoffCardView extends StatelessWidget {
                         Chip(
                             label: Text(
                                 'due ${formatDateTime(record.expectedReturnAt)}')),
-                        Chip(label: Text('${record.attachmentCount} media')),
+                        Chip(label: Text('${record.mediaRefs.length} media')),
                       ],
                     ),
                   ],
