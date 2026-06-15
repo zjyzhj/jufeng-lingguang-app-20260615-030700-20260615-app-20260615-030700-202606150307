@@ -126,7 +126,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.byKey(const Key('buy_credits_473900')));
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -170));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('buy_credits_473900')));
       await tester.pumpAndSettle();
 
