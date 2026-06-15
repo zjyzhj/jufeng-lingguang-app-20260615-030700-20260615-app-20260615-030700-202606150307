@@ -1,0 +1,28 @@
+
+# --- managed by 巨风灵光 source-repo publisher ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+build/
+android/.gradle/
+android/app/build/
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/ephemeral/
+DerivedData/
+*.xcarchive
+*.iml
+*.log
+.env
+.env.*
+local.properties
+key.properties
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+# Generated APKs/material packages are tracked from the delivery pack or release,
+# not as source repository build outputs.
+*.apk
+*.aab

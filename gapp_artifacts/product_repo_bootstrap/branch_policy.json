@@ -1,0 +1,16 @@
+{
+  "schema_version": "gapp-iterative-delivery-policy.v1",
+  "start_version": "0.0.1",
+  "baseline_release_version": "1.0.0",
+  "final_version": "1.1.0",
+  "post_1_0_enhancement_required": true,
+  "post_1_0_enhancement_version": "1.1.0",
+  "post_1_0_enhancement_dev_branch": "dev/1.1.0",
+  "post_1_0_enhancement_release_branch": "release/1.1.0",
+  "default_branch": "main",
+  "dev_branch_pattern": "dev/<version>",
+  "release_branch_pattern": "release/<version>",
+  "release_fix_policy": "patch_on_release_branch",
+  "merge_back_policy": "merge_or_reconcile_release_branch_to_main_after_release_pass",
+  "next_iteration_base": "main"
+}
