@@ -26,6 +26,56 @@ void main() {
       expect(registrant, contains('registerWithRegistrar'));
     });
 
+    test('release version metadata is promoted to 1.1.0 build 11', () {
+      final pubspec = readRepoFile('pubspec.yaml');
+      final generatedXcconfig = readRepoFile('ios/Flutter/Generated.xcconfig');
+      final exportEnvironment =
+          readRepoFile('ios/Flutter/flutter_export_environment.sh');
+
+      expect(pubspec, contains('version: 1.1.0+11'));
+      expect(pubspec, contains('1.1.0 Flutter iOS A-package'));
+      expect(generatedXcconfig, contains('FLUTTER_BUILD_NAME=1.1.0'));
+      expect(generatedXcconfig, contains('FLUTTER_BUILD_NUMBER=11'));
+      expect(exportEnvironment, contains('FLUTTER_BUILD_NAME=1.1.0'));
+      expect(exportEnvironment, contains('FLUTTER_BUILD_NUMBER=11'));
+    });
+
+    test('IAP single spend point remains add media only', () {
+      final source = readRepoFile('lib/screens/handoff_home_page.dart');
+      expect(RegExp(r'_spendEvidenceCredits\(reason:').allMatches(source),
+          hasLength(1));
+      expect(source,
+          contains("_spendEvidenceCredits(reason: 'extra media evidence')"));
+      expect(source, contains('Add media is the single spend point'));
+      expect(source, isNot(contains('new handoff save')));
+      expect(source, isNot(contains('iap_spend:')));
+      expect(source, isNot(contains('Save handoff is the single spend point')));
+      expect(source, isNot(contains('Save handoff charges')));
+    });
+
+    test('Podfile appends ATT permission macro into generated Pods project',
+        () {
+      final podfile = readRepoFile('ios/Podfile');
+      expect(podfile, contains('PERMISSION_APP_TRACKING_TRANSPARENCY=1'));
+      expect(podfile, contains('required_permission_definitions'));
+      expect(podfile, contains('definitions << definition'));
+
+      final podsProject =
+          File('${repoRoot.path}/ios/Pods/Pods.xcodeproj/project.pbxproj');
+      if (podsProject.existsSync()) {
+        expect(podsProject.readAsStringSync(),
+            contains('PERMISSION_APP_TRACKING_TRANSPARENCY=1'));
+      }
+    });
+
+    test(
+        'protocol WebView runs with JavaScript disabled for static legal pages',
+        () {
+      final source = readRepoFile('lib/screens/protocol_webview_page.dart');
+      expect(source, contains('JavaScriptMode.disabled'));
+      expect(source, isNot(contains('JavaScriptMode.unrestricted')));
+    });
+
     test('iOS privacy readiness is represented in final verdict', () {
       final infoPlist = readRepoFile('ios/Runner/Info.plist');
       final verdict = readJsonFile('.claude/package_quality_verdict.json');

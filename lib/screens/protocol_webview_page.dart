@@ -22,7 +22,7 @@ class _ProtocolWebViewPageState extends State<ProtocolWebViewPage> {
   void initState() {
     super.initState();
     _toolRoomProtocolController = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setJavaScriptMode(JavaScriptMode.disabled)
       ..loadRequest(Uri.parse(widget.url));
   }
 

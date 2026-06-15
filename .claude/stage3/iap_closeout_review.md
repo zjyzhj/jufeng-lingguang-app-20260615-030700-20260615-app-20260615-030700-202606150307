@@ -44,3 +44,9 @@ Reason: Stage 3B app-side IAP contract is implemented and covered by focused reg
 ## MainAgent UltraQA repair
 - lazy StoreKit initialization repaired: startup/home page no longer subscribes to purchaseStream, calls isAvailable, or queries product details; Credit Store entry schedules initialization and keeps one purchaseStream listener.
 - restored terminal state handled and completed without issuing consumable credits; duplicate purchase keys remain idempotent.
+
+
+## MainAgent final review repair — 2026-06-15T08:15:58Z
+- Code-review blocker fixed: Add media is the only 10-credit spend point; saving a new handoff no longer checks, spends, deducts, or writes `iap_spend` history.
+- Regression evidence: `test/iap_stage3b_test.dart` now covers both fake StoreKit delivery and the no-spend save path; `test/release_readiness_evidence_test.dart` has a static single-spend guard.
+- Verification: `flutter analyze` PASS; `flutter test test/iap_stage3b_test.dart` PASS; `flutter test test/release_readiness_evidence_test.dart` PASS.

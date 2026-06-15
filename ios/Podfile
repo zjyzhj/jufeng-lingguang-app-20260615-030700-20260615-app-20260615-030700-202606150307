@@ -43,7 +43,7 @@ post_install do |installer|
 
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '14.0'
-      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
+      required_permission_definitions = [
         '$(inherited)',
         'PERMISSION_CAMERA=1',
         'PERMISSION_MICROPHONE=1',
@@ -51,6 +51,13 @@ post_install do |installer|
         'PERMISSION_PHOTOS_ADD_ONLY=1',
         'PERMISSION_APP_TRACKING_TRANSPARENCY=1',
       ]
+      definitions = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
+      definitions = [definitions] if definitions.is_a?(String)
+      definitions ||= []
+      required_permission_definitions.each do |definition|
+        definitions << definition unless definitions.include?(definition)
+      end
+      config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = definitions
     end
   end
 end

@@ -211,6 +211,25 @@ void main() {
       await fakePlatform.dispose();
     });
 
+    testWidgets('saving a new handoff does not spend evidence credits',
+        (tester) async {
+      final repository = MemoryHandoffRepository();
+      await tester.pumpWidget(ToolHandoffApp(repository: repository));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('capture_tag_button')));
+      await tester.tap(find.byKey(const Key('capture_tag_button')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('save_handoff_button')));
+      await tester.tap(find.byKey(const Key('save_handoff_button')));
+      await tester.pumpAndSettle();
+
+      final settings = await repository.loadSettings();
+      expect(settings.evidenceCredits, 100);
+      expect(settings.lastSpendSummary, 'No credit spend yet');
+      expect(find.textContaining('spent 10 credits'), findsNothing);
+    });
+
     testWidgets(
         'adding extra media spends exactly 10 persisted evidence credits',
         (tester) async {

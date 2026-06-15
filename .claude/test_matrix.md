@@ -39,3 +39,11 @@
 - Status: PASS after `flutter analyze`, focused IAP smoke + rerun, widget tests, release readiness tests, and full `flutter test` exit 0.
 - Evidence: `/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/ultraqa_report.md` and `/Volumes/zjySD/automated-flutter-app-generator/outputs/ultragoal-ios-dev-20260615T021848Z/c019ec904/ultragoal-ios-dev-20260615t02184-20260615021848/ultraqa/scenario_matrix.json`.
 - Fixes applied during UltraQA: ATT Podfile macro, lazy StoreKit Credit Store initialization, restored terminal callback cleanup, restored smoke compile fix.
+
+
+## Post-review blocker repair — 2026-06-15T08:15:58Z
+- IAP single spend point: PASS — Add media remains the only 10-credit spend path; save handoff no-spend widget test and static guard added.
+- 1.1.0 version metadata: PASS — `pubspec.yaml` is `1.1.0+11`; iOS generated config in working tree is refreshed for build acceptance.
+- ATT macro generated Pods: PASS — `pod install` produced `PERMISSION_APP_TRACKING_TRANSPARENCY=1` in `ios/Pods/Pods.xcodeproj/project.pbxproj`.
+- Legal WebView hardening: PASS — JavaScript disabled for protocol pages.
+- Commands: `flutter analyze`; `flutter test test/iap_stage3b_test.dart`; `flutter test test/release_readiness_evidence_test.dart`.

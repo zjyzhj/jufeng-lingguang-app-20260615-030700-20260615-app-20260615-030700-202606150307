@@ -33,3 +33,10 @@
 
 ## Blockers
 - None for Stage 3A source compliance. Native iOS prompt appearance remains device/simulator runtime evidence, not headless widget-test evidence.
+
+
+## MainAgent final review repair — 2026-06-15T08:15:58Z
+- Podfile macro generation repaired: `GCC_PREPROCESSOR_DEFINITIONS` now appends required permission macros instead of using `||=`, preserving `PERMISSION_APP_TRACKING_TRANSPARENCY=1` even when CocoaPods seeds inherited definitions.
+- `pod install` PASS regenerated `ios/Pods/Pods.xcodeproj/project.pbxproj`; grep confirmed `PERMISSION_APP_TRACKING_TRANSPARENCY=1` in the generated Pods project.
+- Protocol WebView hardening: static legal pages now use `JavaScriptMode.disabled`.
+- Verification: `flutter analyze` PASS; `flutter test test/release_readiness_evidence_test.dart` PASS.

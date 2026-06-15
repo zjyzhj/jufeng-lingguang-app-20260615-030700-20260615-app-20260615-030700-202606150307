@@ -36,7 +36,6 @@ class ToolCreditOffer {
 
 const initialEvidenceCreditBalance = 100;
 const evidencePhotoCreditCost = 10;
-const iapHandoffSpendCost = evidencePhotoCreditCost;
 const iapProductRangeReadback = '473900-473926 · 27 consumable credit packs';
 
 const toolCreditCatalog = <ToolCreditProduct>[

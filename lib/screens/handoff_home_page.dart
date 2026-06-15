@@ -522,22 +522,6 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
         ? -1
         : _handoffs.indexWhere((record) => record.id == editingRecordId);
 
-    if (editingIndex < 0 && _settings.creditBalance < iapHandoffSpendCost) {
-      setState(() {
-        _statusMessage =
-            'Credit balance too low · ${_settings.creditBalance} available, $iapHandoffSpendCost required';
-        _pageIndex = primaryPageIndexForPageId(creditStorePageId);
-      });
-      return;
-    }
-
-    if (editingIndex < 0) {
-      final spent = await _spendEvidenceCredits(reason: 'new handoff save');
-      if (!spent || !mounted) {
-        return;
-      }
-    }
-
     if (editingIndex >= 0) {
       final current = _handoffs[editingIndex];
       final updated = current.copyWith(
@@ -567,7 +551,6 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       return;
     }
 
-    final remainingCredits = _settings.creditBalance - iapHandoffSpendCost;
     final record = HandoffRecord(
       id: 'handoff-${now.microsecondsSinceEpoch}',
       barcode: barcode,
@@ -580,26 +563,18 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
       status: HandoffStatus.captured,
       history: [
         'draft: scanner adapter read ${_barcodeController.text.trim()}',
-        'iap_spend: $iapHandoffSpendCost credits charged for local handoff creation',
         'captured: saved with $_formAttachmentCount persisted media ref(s)',
       ],
     );
     setState(() {
       _handoffs = [record, ..._handoffs];
-      _settings = _settings.copyWith(
-        creditBalance: remainingCredits,
-        lastSpendSummary:
-            'Spent $iapHandoffSpendCost credits on ${record.toolName} (${record.barcode})',
-        lastCreditSpendAt: now,
-      );
       _selectedRecordId = record.id;
       _editingRecordId = null;
       _statusMessage =
-          'Saved ${record.toolName} · spent $iapHandoffSpendCost credits · $remainingCredits credits left';
+          'Saved ${record.toolName} · ${_settings.evidenceCredits} evidence credits available';
       _pageIndex = 2;
     });
     await _persistHandoffs();
-    await _persistSettings();
   }
 
   Future<void> _advanceStatus(HandoffRecord record) async {
@@ -1012,9 +987,9 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
             ReadbackRow('Credit balance entry',
                 '${_settings.evidenceCredits} evidence credits available'),
             const ReadbackRow('Unique spend point',
-                'Save handoff charges 10 credits once per new record'),
+                'Add media charges 10 credits once per extra evidence attachment'),
             const ReadbackRow('IAP safe degradation',
-                'Local balance blocks save when insufficient; edits stay free'),
+                'Local balance blocks extra media when insufficient; saves and edits stay free'),
           ],
         ),
         Wrap(
@@ -1468,7 +1443,7 @@ class _HandoffHomePageState extends State<HandoffHomePage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Save handoff is the single spend point: $evidencePhotoCreditCost evidence credits per new record. Purchases use consumable StoreKit products and are persisted locally.',
+            'Add media is the single spend point: $evidencePhotoCreditCost evidence credits per extra evidence attachment. Purchases use consumable StoreKit products and are persisted locally.',
           ),
         ],
       ),
